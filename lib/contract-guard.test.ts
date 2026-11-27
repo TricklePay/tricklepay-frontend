@@ -47,6 +47,19 @@ describe("invocation lock", () => {
     releaseInvocation();
     expect(acquireInvocation()).toBe(true);
   });
+
+  it("rejects concurrent acquisition attempts", () => {
+    expect(acquireInvocation()).toBe(true);
+    expect(acquireInvocation()).toBe(false);
+    expect(isTransactionPending()).toBe(true);
+  });
+
+  it("allows acquisition when no transaction is pending", () => {
+    expect(isTransactionPending()).toBe(false);
+    const acquired = acquireInvocation();
+    expect(acquired).toBe(true);
+    releaseInvocation();
+  });
 });
 
 describe("invoke and the lock", () => {
@@ -75,6 +88,12 @@ describe("invoke and the lock", () => {
     openGate();
     await expect(first).resolves.toBe("tx-hash");
     expect(isTransactionPending()).toBe(false);
+  });
+
+  it("throws the specific in-progress rejection message", async () => {
+    expect(acquireInvocation()).toBe(true);
+    await expect(invoke("GCALLER", buildOp)).rejects.toThrow(TX_ALREADY_IN_PROGRESS_MESSAGE);
+    releaseInvocation();
   });
 
   it("releases the lock after a successful call", async () => {
