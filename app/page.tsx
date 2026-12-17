@@ -338,6 +338,23 @@ function Dashboard() {
     return () => clearTimeout(timer);
   }, [addressQuery]);
 
+  const searchAnnouncement = debouncedQuery.trim()
+    ? (() => {
+        const matchingCount = [incoming.streams, outgoing.streams].reduce((count, streams) => {
+          const byStatus = filter === "all"
+            ? streams
+            : streams.filter((stream) => stream.status === filter);
+          const byToken = tokenFilter === "all"
+            ? byStatus
+            : byStatus.filter((stream) => stream.token === tokenFilter);
+          return count + filterStreamsByAddress(byToken, debouncedQuery).length;
+        }, 0);
+        return matchingCount === 0
+          ? "No streams match your search."
+          : `${matchingCount} stream${matchingCount === 1 ? "" : "s"} matches your search.`;
+      })()
+    : "";
+
   // Picked up once per mount, e.g. after a redirect from a successful create.
   // takePendingNotice clears it from storage immediately, so a refresh never
   // repeats it. The functional update keeps the first read: StrictMode (dev)
