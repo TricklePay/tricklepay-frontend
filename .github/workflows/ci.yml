@@ -58,7 +58,17 @@ jobs:
 
       - run: npm run typecheck
 
-      - run: npm test
+      - name: Run unit tests
+        id: vitest
+        run: npm test -- --reporter=default --reporter=json --outputFile.json=vitest-results.json
+
+      - name: Summarize Vitest results
+        if: always() && (steps.vitest.outcome == 'success' || steps.vitest.outcome == 'failure')
+        continue-on-error: true
+        uses: Mattbusel/throng/actions/test-summary@4ae09e50481dde7dd7f94cbde965cc2d1c4ee25a
+        with:
+          report: vitest-results.json
+          token: ''
 
       - run: npm run build
         env:
@@ -154,11 +164,23 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Run Playwright end-to-end tests
-        run: npm run test:e2e
+        id: playwright
+        run: npm run test:e2e -- --reporter=line,html,json
         env:
           CI: "true"
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-results.json
+
+      - name: Summarize Playwright results
+        if: always() && (steps.playwright.outcome == 'success' || steps.playwright.outcome == 'failure')
+        continue-on-error: true
+        uses: Mattbusel/throng/actions/test-summary@4ae09e50481dde7dd7f94cbde965cc2d1c4ee25a
+        with:
+          report: playwright-results.json
+          token: ''
 
       - name: Upload Playwright HTML report
+        id: html
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -169,6 +191,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload Playwright traces
+        id: traces
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -176,6 +199,15 @@ jobs:
           path: test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+      - name: Link failure artifacts
+        if: failure() && steps.playwright.outcome == 'failure'
+        env:
+          REPORT: ${{ steps.html.outputs.artifact-url }}
+          TRACES: ${{ steps.traces.outputs.artifact-url }}
+        run: |
+          if [[ -n "$REPORT" ]]; then echo "[Playwright report]($REPORT)" >> "$GITHUB_STEP_SUMMARY"; fi
+          if [[ -n "$TRACES" ]]; then echo "[Playwright traces]($TRACES)" >> "$GITHUB_STEP_SUMMARY"; fi
 
   lighthouse:
     runs-on: ubuntu-latest
