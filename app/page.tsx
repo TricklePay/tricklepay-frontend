@@ -216,7 +216,12 @@ function StreamSection({
       {page.loading ? (
         <LoadingState variant="stream-list" label={`Loading ${title.toLowerCase()} streams`} />
       ) : (
-        <StreamList streams={visible} emptyMessage={emptyText} showCreateLink={showCreate} />
+        <StreamList
+          streams={visible}
+          emptyMessage={emptyText}
+          showCreateLink={showCreate}
+          caption={`${title} streams`}
+        />
       )}
 
       {page.hasMore && (
