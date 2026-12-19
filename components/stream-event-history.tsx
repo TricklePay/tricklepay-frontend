@@ -1,5 +1,6 @@
 import type { JSX } from "react";
 
+import { CopyButton } from "@/components/copy-button";
 import { config } from "@/lib/config";
 import { eventsToCsv } from "@/lib/csv";
 import { downloadCsv } from "@/lib/csv-download";
@@ -150,6 +151,10 @@ export function StreamEventHistory({
                       (view transaction on Stellar Expert, opens in a new tab)
                     </span>
                   </a>
+                  <CopyButton
+                    value={event.txHash}
+                    label={`${EVENT_LABELS[event.kind]} transaction hash`}
+                  />
                 </div>
               </li>
             );
