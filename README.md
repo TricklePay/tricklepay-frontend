@@ -496,6 +496,9 @@ one-line description of each document.
 How token symbols and decimals are resolved, and what the app shows when
 they cannot be read, is described in [docs/token-metadata.md](docs/token-metadata.md).
 
+For how the app, the wallet, the REST API and Soroban RPC fit together, start with
+[docs/architecture.md](docs/architecture.md).
+
 Conventions for writing components and hooks are documented in
 [`component-conventions.md`](docs/component-conventions.md) and
 [`hook-conventions.md`](docs/hook-conventions.md).
