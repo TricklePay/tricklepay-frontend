@@ -29,3 +29,4 @@ Reference documentation for the TricklePay frontend, beyond what fits in the
 | [vesting-vectors.md](vesting-vectors.md) | The shared vesting test vectors copied from the backend: where they come from, the source commit, which test checks them, and how to update the fixture. |
 | [visual-regression.md](visual-regression.md) | What the visual smoke test captures, when a snapshot should be updated deliberately, and how to review a diff. |
 | [withdrawal-notifications.md](withdrawal-notifications.md) | The opt-in browser notification for an available withdrawal: where the setting lives, the threshold, when it fires, and the privacy behaviour (local only, nothing sent to a server). |
+| [withdraw-all.md](withdraw-all.md) | The dashboard's withdraw all queue: when the control appears, what each outcome means, how cancel and retry behave, and why only one withdrawal runs at a time. |
