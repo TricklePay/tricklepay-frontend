@@ -5,6 +5,7 @@
 // Every time is written in UTC ("Z" form), so the reminder lands on the same
 // instant in any calendar app regardless of the viewer's timezone.
 
+import { downloadBlob } from "@/lib/download";
 import { formatTokenDisplay } from "@/lib/format";
 import type { TimelineEntry } from "@/lib/withdrawal-timeline";
 import type { StreamView } from "@/types/stream";
@@ -105,16 +106,5 @@ export function timelineToIcs(entries: TimelineEntry[], now: Date = new Date()):
 }
 
 export function downloadIcs(filename: string, ics: string): void {
-  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  try {
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  downloadBlob(filename, new Blob([ics], { type: "text/calendar;charset=utf-8" }));
 }
