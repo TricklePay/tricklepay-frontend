@@ -306,6 +306,15 @@ covers port clashes, contract-id validation errors, and Node version failures.
 - **What you see:** Transactions continue targeting a previously configured contract address even after updating `NEXT_PUBLIC_CONTRACT_ID` in `.env.local`, or transaction submissions fail with `HostError` / invalid contract invocation errors.
 - **Fix:** Because `NEXT_PUBLIC_*` values are inlined at build time, stop the application server and run `npm run build` (or restart `npm run dev`) to recompile the client bundle with the updated contract ID.
 
+### Browser Notifications Blocked or Not Shown
+- **What you see:** The "Notify me when a withdrawal is available" checkbox is ticked but no notification appears, or the browser reports notifications as blocked for the site.
+- **Fix:** Reset the site permission, then tick the checkbox again so the browser asks once more.
+  - **Chrome / Edge:** click the icon left of the address bar, open Site settings and set Notifications to Ask or Allow.
+  - **Firefox:** click the icon left of the address bar, open Permissions and remove the blocked Notifications entry.
+  - **Safari:** open Safari > Settings > Websites > Notifications and set this site to Allow.
+- **Keep the tab open:** the alert is raised by the page itself, with no push service or background worker, so the TricklePay tab must stay open. A closed tab never notifies, and browsers can delay timers in a background tab.
+- **More detail:** see [docs/withdrawal-notifications.md](docs/withdrawal-notifications.md).
+
 ## Glossary of Streaming Terms
 
 TricklePay uses precise terminology across the interface to represent continuous token streaming schedules and balances. Each definition below directly matches how the value is computed across the smart contract, backend indexer, and frontend client:
