@@ -27,12 +27,29 @@ function escapeText(value: string): string {
     .replace(/\r?\n/g, "\\n");
 }
 
+const encoder = new TextEncoder();
+
+// The limit counts octets, not characters, and a fold never lands inside a
+// character. The first line holds 75 octets, and each continuation line holds
+// 74 plus the leading space.
 function foldLine(line: string): string {
-  if (line.length <= MAX_LINE_LENGTH) return line;
-  const parts = [line.slice(0, MAX_LINE_LENGTH)];
-  for (let i = MAX_LINE_LENGTH; i < line.length; i += MAX_LINE_LENGTH - 1) {
-    parts.push(line.slice(i, i + MAX_LINE_LENGTH - 1));
+  if (encoder.encode(line).length <= MAX_LINE_LENGTH) return line;
+  const parts: string[] = [];
+  let current = "";
+  let size = 0;
+  let limit = MAX_LINE_LENGTH;
+  for (const char of line) {
+    const bytes = encoder.encode(char).length;
+    if (size + bytes > limit) {
+      parts.push(current);
+      current = "";
+      size = 0;
+      limit = MAX_LINE_LENGTH - 1;
+    }
+    current += char;
+    size += bytes;
   }
+  parts.push(current);
   return parts.join("\r\n ");
 }
 
