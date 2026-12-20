@@ -20,6 +20,7 @@ to `/(.*)`.
 | `object-src` | `'none'` | No plugins. |
 | `base-uri` | `'self'` | Blocks an injected `<base>` tag from redirecting relative URLs. |
 | `form-action` | `'self'` | Forms can only submit to the app itself. |
+| `upgrade-insecure-requests` | production only | A stray `http://` resource or API URL on an HTTPS deployment is upgraded to `https://` instead of being requested in clear text. Left out in development so `http://localhost` keeps working. |
 
 ## How the connect sources follow the environment
 
