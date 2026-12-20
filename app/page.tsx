@@ -19,6 +19,7 @@ import { useNow } from "@/hooks/use-now";
 import { useStreamPage, type StreamPage } from "@/hooks/use-stream-page";
 import { useTokenDecimals } from "@/hooks/use-token-decimals";
 import { useTokensMetadata } from "@/hooks/use-token-metadata";
+import { readAddressLabels } from "@/lib/address-labels";
 import { streamsToCsv } from "@/lib/csv";
 import { downloadCsv } from "@/lib/csv-download";
 import { formatTokenDisplay, timeAgo } from "@/lib/format";
@@ -83,6 +84,7 @@ function StreamSection({
     : `Load more (${remaining}${filter === "all" ? "" : " unfiltered"} remaining)`;
   useTokenDecimals(visible.map((stream) => stream.token));
   const total = formatStreamsTotal(visible);
+  const [withLabels, setWithLabels] = useState(false);
   // Single timer for both the countdown labels and the freshness label.
   // The 5 s tick is fast enough for the "Updated …" display and still
   // drives the pending-stream countdowns — having two separate useNow calls
@@ -136,11 +138,19 @@ function StreamSection({
             </svg>
             Refresh
           </button>
+          <label className="flex items-center gap-1 text-xs text-neutral-500">
+            <input
+              type="checkbox"
+              checked={withLabels}
+              onChange={(e) => setWithLabels(e.target.checked)}
+            />
+            Include labels
+          </label>
           <button
             onClick={() =>
               downloadCsv(
                 `tricklepay-${title.toLowerCase()}-streams.csv`,
-                streamsToCsv(visible),
+                streamsToCsv(visible, withLabels ? readAddressLabels() : undefined),
               )
             }
             disabled={visible.length === 0}
