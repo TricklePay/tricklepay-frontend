@@ -6,7 +6,7 @@ This document lists what is stored, how to clear it, and the privacy posture.
 
 ## What is stored
 
-Five pieces of state are persisted, all under keys prefixed `trickle` or
+Seven pieces of state are persisted, all under keys prefixed `trickle` or
 `tricklepay`:
 
 ### 1. Theme preference
@@ -105,6 +105,30 @@ invalid value already in storage.
 
 Labels are stored only in the browser and are not sent to the backend.
 
+### 6. Dashboard page size
+
+- **Key:** `tricklepay-page-size`
+- **Value:** One of `"10"`, `"25"`, `"50"` or `"100"`, stored as a plain string
+- **Set by:** `lib/page-size.ts`, `writePageSize()`, when the user changes the
+  page size selector on the dashboard
+- **Read by:** `lib/page-size.ts`, `readPageSize()`, used as the `limit` of the
+  streams request in `hooks/use-stream-page.ts`
+- **Cleared by:** clearing browser data, or `localStorage.removeItem("tricklepay-page-size")`
+- **Fallback:** If absent or not one of the four sizes, the page size is 25
+
+### 7. Withdrawal notification opt-in
+
+- **Key:** `tricklepay-withdraw-notify:<stream id>`, one key per stream
+- **Value:** `"1"` while notifications are on; the key is removed when they are
+  turned off
+- **Set by:** `lib/withdrawal-notify.ts`, `writeNotifyOptIn()`, from the
+  notification checkbox on the stream page
+- **Read by:** `lib/withdrawal-notify.ts`, `readNotifyOptIn()`
+- **Cleared by:** unticking the checkbox, or clearing browser data
+- **Fallback:** If absent, no notification is raised for that stream
+
+Both are kept only in the browser and are not sent to the backend.
+
 ## Example stored values
 
 Open the browser devtools console and run:
@@ -143,6 +167,11 @@ localStorage.removeItem("trickle-theme");
 localStorage.removeItem("tricklepay-create-form-draft");
 localStorage.removeItem("tricklepay-last-token");
 localStorage.removeItem("tricklepay-address-labels");
+localStorage.removeItem("tricklepay-page-size");
+// Withdrawal notification flags: one key per stream.
+Object.keys(localStorage)
+  .filter((key) => key.startsWith("tricklepay-withdraw-notify:"))
+  .forEach((key) => localStorage.removeItem(key));
 ```
 
 Reload the page. The theme will revert to the OS preference and the create form
@@ -207,6 +236,8 @@ to the root URL (`/`) without a `?filter=` parameter.
 | Remembered token prefill/save | `hooks/use-create-stream-form.ts` | `useState` initialiser, `handleSubmit` |
 | Remembered token clear control | `components/create-stream-fields.tsx` | "Clear saved token" button |
 | Address labels | `lib/address-labels.ts` | `ADDRESS_LABELS_STORAGE_KEY`, `setAddressLabel()` |
+| Page size | `lib/page-size.ts` | `PAGE_SIZE_STORAGE_KEY`, `readPageSize()`, `writePageSize()` |
+| Withdrawal notification opt-in | `lib/withdrawal-notify.ts` | `notifyStorageKey()`, `readNotifyOptIn()`, `writeNotifyOptIn()` |
 | Filter URL parameter | `app/page.tsx` | `useSearchParams()`, `setFilter()` |
 
 ## Summary
