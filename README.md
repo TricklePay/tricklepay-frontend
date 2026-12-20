@@ -87,6 +87,10 @@ See also [Running locally](#running-locally) for the short version,
 - **Light theme toggle** — a header button flips the whole app between dark (default) and light, persisted in `localStorage` and applied before first paint to avoid a flash of the wrong theme. See `components/theme-toggle.tsx`, `components/theme-provider.tsx`, and `lib/theme.ts`.
 - **Freshness indicator** — each dashboard list shows "Updated N seconds/minutes/hours ago" next to its Refresh button, from the timestamp of that list's own last successful fetch (`hooks/use-stream-page.ts`'s `lastUpdated`). It ticks as time passes, updates immediately after any refresh (manual, background, or load-more), and is in a polite live region so the elapsed time is announced to assistive technology without interrupting.
 - **CSV export** — "Export CSV" next to each dashboard list downloads the currently visible streams (respecting the active filter) as a spreadsheet, built client-side with no server call. Amounts and times are written as exact strings (`lib/csv.ts`, `lib/format.ts`, `lib/timezone.ts`), never through `Number()`, so a balance beyond `Number.MAX_SAFE_INTEGER` is never silently rounded.
+- **Withdraw all** - a button on the dashboard queues one withdrawal per incoming stream that has something available and signs them one at a time. See [docs/withdraw-all.md](docs/withdraw-all.md).
+- **Upcoming withdrawals** - a list of the cliffs and ends in the next 30 days across incoming streams, with the projected withdrawable amount at each date and an option to export it as a calendar file. See [components/withdrawal-timeline.tsx](components/withdrawal-timeline.tsx).
+- **Withdrawal notification** - an opt-in browser notification when a stream's withdrawable amount first reaches a threshold, with nothing sent to a server. See [docs/withdrawal-notifications.md](docs/withdrawal-notifications.md).
+- **Address labels** - names you give to counterparty addresses, kept only in this browser and shown beside the address. See [docs/persisted-client-state.md](docs/persisted-client-state.md#5-address-labels).
 - **Branded loading indicator** — indeterminate loading states (route transitions, wallet connect) use `components/brand-spinner.tsx`, three bouncing indigo dots echoing the trickle-drop mark in `app/icon.svg`, instead of a generic spinner. Content-shaped loading (stream lists, stream detail) keeps the existing skeletons in `components/skeleton.tsx`. Every view renders either one through the shared `components/loading-state.tsx`, so loading is announced to screen readers the same way everywhere.
 
 ## Stack
@@ -491,6 +495,9 @@ one-line description of each document.
 
 How token symbols and decimals are resolved, and what the app shows when
 they cannot be read, is described in [docs/token-metadata.md](docs/token-metadata.md).
+
+For how the app, the wallet, the REST API and Soroban RPC fit together, start with
+[docs/architecture.md](docs/architecture.md).
 
 Conventions for writing components and hooks are documented in
 [`component-conventions.md`](docs/component-conventions.md) and
