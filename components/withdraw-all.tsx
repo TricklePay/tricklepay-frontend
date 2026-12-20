@@ -2,6 +2,7 @@
 
 import { type JSX, useRef, useState } from "react";
 
+import { useFormNavigationWarning } from "@/hooks/use-form-navigation-warning";
 import { TransactionTimeoutError, withdraw } from "@/lib/contract";
 import { TX_FAILED_WITHDRAW_MESSAGE } from "@/lib/contract-messages";
 import { formatTokenAmount } from "@/lib/format";
@@ -34,6 +35,9 @@ export function WithdrawAll({
   const [queue, setQueue] = useState<StreamView[]>([]);
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
   const cancelRequested = useRef(false);
+
+  // Only while the queue runs: the listener is removed once it ends or is cancelled.
+  useFormNavigationWarning(running, "Withdrawals are still running. Leaving this page stops the rest of the queue.");
 
   const available = withdrawableStreams(streams, walletAddress);
   // Keep showing the queue after it ran, since the refreshed list will drop its streams.

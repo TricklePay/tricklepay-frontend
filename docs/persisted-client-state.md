@@ -166,6 +166,15 @@ remembered. Or run in the devtools console:
 localStorage.removeItem("tricklepay-last-token");
 ```
 
+### Clear everything TricklePay stores with one button
+
+The footer has a **Clear data stored in this browser** button. It lists what it
+will remove and asks for confirmation. It then removes every key that starts
+with `trickle` from local and session storage: the keys in this document, plus
+the withdrawal notification settings, the streams per page choice, the wallet
+disconnect choice and short-lived page notes. Keys without that prefix are not
+touched. The code is in `lib/browser-data.ts`.
+
 ### Reset the status filter
 
 Click the **Clear** button next to the filter chips on the dashboard, or navigate
