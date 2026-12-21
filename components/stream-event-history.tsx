@@ -12,6 +12,8 @@ const EVENT_LABELS: Record<StreamEventKind, string> = {
   created: "Created",
   withdrawn: "Withdrawn",
   cancelled: "Cancelled",
+  topped_up: "Topped up",
+  recipient_transferred: "Recipient transferred",
 };
 
 function formatEventAmounts(event: StreamEvent, streamToken: string): string | null {
@@ -33,6 +35,27 @@ function formatEventAmounts(event: StreamEvent, streamToken: string): string | n
       return base;
     }
     return null;
+  }
+
+  if (event.kind === "topped_up") {
+    const parts: string[] = [];
+    if (event.amount != null) {
+      parts.push(`+${formatTokenAmount(event.amount, token)}`);
+    }
+    const newTotal = event.newTotalAmount ?? event.totalAmount;
+    if (newTotal != null) {
+      parts.push(`New total ${formatTokenAmount(newTotal, token)}`);
+    }
+    return parts.length > 0 ? parts.join(" · ") : null;
+  }
+
+  if (event.kind === "recipient_transferred") {
+    const fromAddr = event.oldRecipient ?? event.sender;
+    const toAddr = event.newRecipient ?? event.recipient;
+    const parts: string[] = [];
+    if (fromAddr) parts.push(`From ${fromAddr}`);
+    if (toAddr) parts.push(`To ${toAddr}`);
+    return parts.length > 0 ? parts.join(" · ") : null;
   }
 
   const parts: string[] = [];

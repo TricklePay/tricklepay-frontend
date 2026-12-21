@@ -32,6 +32,8 @@ const STREAM_EVENT_KINDS: readonly StreamEventKind[] = [
   "created",
   "withdrawn",
   "cancelled",
+  "topped_up",
+  "recipient_transferred",
 ];
 
 /**
@@ -198,7 +200,7 @@ export function parseStreamEvent(value: unknown, path = "response"): StreamEvent
 
   requireString(value, "txHash", path);
 
-  for (const key of ["sender", "recipient", "destination", "token"]) {
+  for (const key of ["sender", "recipient", "destination", "oldRecipient", "newRecipient", "token"]) {
     const field = value[key];
     if (field !== undefined && field !== null && typeof field !== "string") {
       fail(`${path}.${key}`, "must be a string or null", field);
@@ -207,6 +209,7 @@ export function parseStreamEvent(value: unknown, path = "response"): StreamEvent
 
   for (const key of [
     "totalAmount",
+    "newTotalAmount",
     "amount",
     "recipientAmount",
     "senderRefund",
