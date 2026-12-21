@@ -35,6 +35,7 @@ export {
   withdraw,
   withdrawAmount,
   cancel,
+  transferRecipient,
 } from "@/lib/contract-operations";
 export { confirmTransaction, TransactionTimeoutError } from "@/lib/contract-confirm";
 export { isTransactionPending } from "@/lib/contract-guard";

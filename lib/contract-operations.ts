@@ -93,3 +93,21 @@ export async function cancel(
     onStageChange,
   );
 }
+
+export async function transferRecipient(
+  caller: string,
+  streamId: bigint,
+  newRecipient: string,
+  onStageChange?: (stage: TxStage) => void,
+): Promise<string> {
+  return invoke(
+    caller,
+    (contract) =>
+      contract.call(
+        "transfer_recipient",
+        nativeToScVal(streamId, { type: "u64" }),
+        new Address(newRecipient).toScVal(),
+      ),
+    onStageChange,
+  );
+}

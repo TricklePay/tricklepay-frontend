@@ -1,3 +1,4 @@
+import { config } from "@/lib/config";
 import { formatTime } from "@/lib/format";
 import {
   STREAM_CANCELLED_MESSAGE,
@@ -6,7 +7,8 @@ import {
   streamLockedUntilCliffMessage,
   streamNotStartedMessage,
 } from "@/lib/stream-messages";
-import { isStreamSender } from "@/lib/stream-role";
+import { isStreamRecipient, isStreamSender } from "@/lib/stream-role";
+import { isValidStellarAddress } from "@/lib/validation";
 import type { StreamView } from "@/types/stream";
 
 /** Returns whether the connected wallet is allowed to cancel this stream. */
@@ -17,6 +19,31 @@ export function canSenderCancel(stream: StreamView, walletAddress: string | null
       stream.status !== "cancelled" &&
       stream.status !== "completed",
   );
+}
+
+/** Returns whether the connected wallet can transfer the recipient role. */
+export function canRecipientTransfer(stream: StreamView, walletAddress: string | null): boolean {
+  return Boolean(
+    walletAddress &&
+      isStreamRecipient(stream, walletAddress) &&
+      stream.status !== "cancelled" &&
+      stream.status !== "completed",
+  );
+}
+
+/** Validates the target address for `transfer_recipient`. */
+export function transferRecipientAddressError(
+  address: string,
+  stream: StreamView,
+  contractId: string = config.contractId,
+): string | null {
+  const trimmed = address.trim();
+  if (!trimmed) return "Enter a Stellar address for the new recipient.";
+  if (!isValidStellarAddress(trimmed)) return "Enter a valid Stellar address (G... or C...).";
+  if (trimmed === stream.recipient) return "New recipient must differ from the current recipient.";
+  if (trimmed === stream.token) return "New recipient cannot be the stream token address.";
+  if (contractId && trimmed === contractId) return "New recipient cannot be the stream contract address.";
+  return null;
 }
 
 // Why a recipient cannot withdraw right now. A cliff is the case worth naming:

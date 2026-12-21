@@ -7,12 +7,13 @@ import { CancelStreamControl } from "@/components/cancel-stream-control";
 import { CopyButton } from "@/components/copy-button";
 import { TimeoutRecoveryAlert } from "@/components/timeout-recovery-alert";
 import { TransactionProgress } from "@/components/transaction-progress";
+import { TransferRecipientControl } from "@/components/transfer-recipient-control";
 import { WithdrawPanel } from "@/components/withdraw-panel";
 import { useStreamActions } from "@/hooks/use-stream-actions";
 import { config } from "@/lib/config";
 import { ACCOUNT_NOT_FOUND_MESSAGE } from "@/lib/contract-messages";
 import { txExplorerUrl } from "@/lib/explorer";
-import { blockedReason, canSenderCancel } from "@/lib/stream-actions";
+import { blockedReason, canRecipientTransfer, canSenderCancel } from "@/lib/stream-actions";
 import { isStreamRecipient } from "@/lib/stream-role";
 import type { StreamView } from "@/types/stream";
 
@@ -35,6 +36,7 @@ export function StreamActions({ stream, walletAddress, onComplete }: Props): JSX
   if (!walletAddress) return null;
 
   const isRecipient = isStreamRecipient(stream, walletAddress);
+  const canTransfer = canRecipientTransfer(stream, walletAddress);
   const canCancel = canSenderCancel(stream, walletAddress);
 
   if (!isRecipient && !canCancel) return null;
@@ -64,6 +66,20 @@ export function StreamActions({ stream, walletAddress, onComplete }: Props): JSX
           onAmountBlur={actions.blurAmount}
           onSetMax={actions.setMaxAmount}
           onWithdraw={() => void actions.runWithdraw()}
+        />
+      )}
+
+      {canTransfer && (
+        <TransferRecipientControl
+          addressInput={actions.transferInput}
+          addressError={actions.transferError}
+          confirming={actions.confirmingTransfer}
+          busy={busy}
+          transferring={actions.busy === "transfer"}
+          onAddressChange={actions.changeTransferInput}
+          onRequestTransfer={actions.openTransferConfirm}
+          onConfirm={() => void actions.runTransfer()}
+          onDismiss={actions.closeTransferConfirm}
         />
       )}
 
