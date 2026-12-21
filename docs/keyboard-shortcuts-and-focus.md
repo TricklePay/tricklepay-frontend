@@ -6,11 +6,15 @@ how to verify the order after a change.
 
 ## Keyboard shortcuts
 
-The application has **one global shortcut**:
+The application has **two global shortcuts**:
 
 - **Tab** (on page load) → reveals the skip link ("Skip to main content").
   Pressing **Enter** on the skip link jumps focus to `<main id="main-content">`,
   bypassing the header.
+- **/** (on the dashboard) → focuses the stream search. It only works when no
+  field has focus, so typing `/` in an input, textarea or select enters the
+  character as usual. It is also ignored while Ctrl, Cmd or Alt is held. It is
+  implemented by `useFocusSearchShortcut` in `hooks/use-focus-search-shortcut.ts`.
 
 No other application-wide shortcuts exist. Standard browser shortcuts (refresh,
 back/forward, find in page, devtools) work as expected.
