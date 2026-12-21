@@ -108,7 +108,8 @@ function eventRow(event: StreamEvent, streamToken: string, decimals: number): st
     event.txHash,
     event.token ?? streamToken,
     // A created event carries totalAmount, a withdrawn event carries amount.
-    exact(event.totalAmount ?? event.amount),
+    // A top-up carries both; its amount is what was added.
+    exact(event.kind === "topped_up" ? event.amount : (event.totalAmount ?? event.amount)),
     exact(event.recipientAmount),
     exact(event.senderRefund),
   ];
