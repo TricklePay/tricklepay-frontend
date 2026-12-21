@@ -20,6 +20,7 @@ Reference documentation for the TricklePay frontend, beyond what fits in the
 | [create-form-draft.md](create-form-draft.md) | Why the create-stream form can already be filled in when you open it: what is stored in `localStorage`, when a draft is saved and restored, and every way to discard one. |
 | [create-form-validation.md](create-form-validation.md) | Every rule the create-stream form enforces before a transaction is built, the exact message each one shows, and when it runs. |
 | [dashboard-totals.md](dashboard-totals.md) | How the dashboard totals are computed: what the visible and total counts represent, whether filters affect them, pagination and deduplication handling, and refresh behaviour. |
+| [wallet-session.md](wallet-session.md) | The wallet session: restore on load, the 3 second watcher, what is read from Freighter, the locked wallet case and what disconnect does. |
 | [stream-csv.md](stream-csv.md) | The stream list CSV export: the column order and the Token Symbol column. |
 | [event-history-csv.md](event-history-csv.md) | The event history CSV export: the ten columns and their units, which cells are empty for each event kind (created, withdrawn, cancelled), and an example row for each. |
 | [keyboard-shortcuts-and-focus.md](keyboard-shortcuts-and-focus.md) | The expected keyboard focus order for each view, the one global shortcut (skip link), and how to verify the order after a change. Includes focus trap behaviour and known limitations. |
