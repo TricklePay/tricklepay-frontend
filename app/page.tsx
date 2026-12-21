@@ -21,6 +21,7 @@ import { useTokenDecimals } from "@/hooks/use-token-decimals";
 import { useTokensMetadata } from "@/hooks/use-token-metadata";
 import { streamsToCsv } from "@/lib/csv";
 import { downloadCsv } from "@/lib/csv-download";
+import { streamsCsvFilename } from "@/lib/export-filename";
 import { formatTokenDisplay, timeAgo } from "@/lib/format";
 import { DEFAULT_PAGE_SIZE, isPageSize, PAGE_SIZE_OPTIONS, readPageSize, writePageSize, type PageSize } from "@/lib/page-size";
 import { takePendingNotice } from "@/lib/pending-notice";
@@ -142,7 +143,7 @@ function StreamSection({
           <button
             onClick={() =>
               downloadCsv(
-                `tricklepay-${title.toLowerCase()}-streams.csv`,
+                streamsCsvFilename(title),
                 streamsToCsv(visible),
               )
             }
