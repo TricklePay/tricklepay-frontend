@@ -85,6 +85,9 @@ user-facing message:
 | 11 | `StreamWindowInPast` | "The stream's end time has already passed — choose an end time in the future." |
 | 12 | `StreamCountExhausted` | "No new streams can be created on this contract — it has run out of stream ids." |
 | 13 | `InvalidParticipant` | "Invalid participants — the sender and recipient must be different accounts, and neither can be the token or the stream contract." |
+| 14 | `BatchTooLarge` | "Batch is too large — reduce the number of streams in this batch." |
+| 15 | `EmptyBatch` | "Batch cannot be empty — include at least one stream." |
+| 16 | `ReferenceTooLong` | "Reference is too long — keep it to 64 bytes or fewer." |
 
 This table mirrors `StreamError` in the contract's `error.rs` — if the
 contract adds, removes, or renumbers a variant, this table (and
