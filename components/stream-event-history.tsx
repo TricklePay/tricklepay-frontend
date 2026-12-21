@@ -174,40 +174,53 @@ export function StreamEventHistory({
 
       {!loading && !error && visibleEvents.length > 0 && (
         <ol className="divide-y divide-neutral-800/80 text-sm">
-          {visibleEvents.map((event) => {
-            const amountSummary = formatEventAmounts(event, token);
-            const timeLabel = event.closedAt != null ? formatTime(event.closedAt) : null;
+          {(() => {
+            let cumulativeWithdrawn = 0n;
+            return visibleEvents.map((event) => {
+              const amountSummary = formatEventAmounts(event, token);
+              const timeLabel = event.closedAt != null ? formatTime(event.closedAt) : null;
+              let runningTotalLabel: string | null = null;
+              if (event.kind === "withdrawn" && event.amount != null) {
+                cumulativeWithdrawn += BigInt(event.amount);
+                runningTotalLabel = formatTokenAmount(cumulativeWithdrawn.toString(), token);
+              }
 
-            return (
-              <li
-                key={event.eventId}
-                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0"
-              >
-                <div className="flex flex-wrap items-baseline gap-2">
-                  <span className="font-medium text-neutral-200">{EVENT_LABELS[event.kind]}</span>
-                  {amountSummary && (
-                    <span className="font-mono tabular-nums text-neutral-300">{amountSummary}</span>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-baseline gap-3 text-xs text-neutral-500">
-                  {timeLabel && <span>{timeLabel}</span>}
-                  <span className="font-mono">Ledger #{event.ledger}</span>
-                  <a
-                    href={txExplorerUrl(event.txHash, config.network)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-mono text-neutral-400 underline hover:text-neutral-200"
-                  >
-                    {truncateAddress(event.txHash)}
-                    <span className="sr-only">
-                      {" "}
-                      (view transaction on Stellar Expert, opens in a new tab)
-                    </span>
-                  </a>
-                </div>
-              </li>
-            );
-          })}
+              return (
+                <li
+                  key={event.eventId}
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0"
+                >
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <span className="font-medium text-neutral-200">{EVENT_LABELS[event.kind]}</span>
+                    {amountSummary && (
+                      <span className="font-mono tabular-nums text-neutral-300">{amountSummary}</span>
+                    )}
+                    {runningTotalLabel && (
+                      <span className="hidden font-mono text-xs tabular-nums text-neutral-400 sm:inline">
+                        (Total: {runningTotalLabel})
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-baseline gap-3 text-xs text-neutral-500">
+                    {timeLabel && <span>{timeLabel}</span>}
+                    <span className="font-mono">Ledger #{event.ledger}</span>
+                    <a
+                      href={txExplorerUrl(event.txHash, config.network)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono text-neutral-400 underline hover:text-neutral-200"
+                    >
+                      {truncateAddress(event.txHash)}
+                      <span className="sr-only">
+                        {" "}
+                        (view transaction on Stellar Expert, opens in a new tab)
+                      </span>
+                    </a>
+                  </div>
+                </li>
+              );
+            });
+          })()}
         </ol>
       )}
     </section>
