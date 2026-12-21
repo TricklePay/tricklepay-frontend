@@ -132,8 +132,7 @@ readers without moving focus.
   spinner dots, skeleton placeholders, status-badge glyph, legend dot and icon
   SVGs in the header, theme toggle, copy/share and refresh controls); `sr-only`
   text where meaning would otherwise be lost (the spinner label, "opens in a new
-  tab", the status legend's descriptions, and the dashboard's `<h1>Your
-  streams</h1>`). Icon-only controls carry an `aria-label`: navigation toggle,
+  tab", and the dashboard's `<h1>Your streams</h1>`). Icon-only controls carry an `aria-label`: navigation toggle,
   theme toggle, copy and share buttons, notice dismiss, refresh and clear
   filters, disconnect wallet (which includes the address).
 - **Rule:** an icon-only control must have an `aria-label`; a decorative icon
@@ -150,7 +149,7 @@ readers without moving focus.
   description in `lib/stream-status.ts`; `components/stream-status-badge.tsx`
   shows the icon (hidden from assistive tech) plus the status word;
   `components/stream-status-legend.tsx` pairs each colour with a text label and
-  an `sr-only` description. Dashboard filter chips expose state through
+  a visible description. Dashboard filter chips expose state through
   `aria-pressed` as well as styling. Field errors show text, not just a red
   border.
 - **Rule:** any new state that uses colour to mean something must also carry a
