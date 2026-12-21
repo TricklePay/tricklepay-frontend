@@ -10,7 +10,7 @@ import { ProgressBar } from "@/components/progress-bar";
 import { StreamActions } from "@/components/stream-actions";
 import { StreamEventHistory } from "@/components/stream-event-history";
 import { StreamStatusBadge } from "@/components/stream-status-badge";
-import { TokenDisplay } from "@/components/token-display";
+import { TokenExplorerLink } from "@/components/token-explorer-link";
 import { VestingCurve } from "@/components/vesting-curve";
 import { VestingProjection } from "@/components/vesting-projection";
 import { useWallet } from "@/components/wallet-provider";
@@ -203,7 +203,7 @@ export function StreamDetail({
 
       <dl className="grid grid-cols-2 gap-4 text-sm">        <Field label="From" value={<AddressWithLabel address={stream.sender} editable />} mono copyValue={stream.sender} />
         <Field label="To" value={<AddressWithLabel address={stream.recipient} editable />} mono copyValue={stream.recipient} />
-        <Field label="Token" value={<TokenDisplay token={stream.token} />} mono copyValue={stream.token} />
+        <Field label="Token" value={<TokenExplorerLink token={stream.token} />} mono copyValue={stream.token} />
         <Field label="Withdrawn" value={formatTokenAmount(stream.withdrawn, stream.token)} />
         <Field
           label={stream.status === "cancelled" ? "Returned to sender" : "Locked"}
