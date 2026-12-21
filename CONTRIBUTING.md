@@ -218,7 +218,7 @@ To keep presentation copy easy to review and maintain, user-facing strings are k
 We maintain thorough unit test coverage and end-to-end visual smoke tests.
 
 ### 1. Running Unit Tests (Vitest)
-Unit tests cover pure functions in `lib/` and UI component flows in `components/`:
+Unit tests cover `lib/`, `components/`, `hooks/`, `app/`, `scripts/`, and the root `middleware.ts`:
 ```bash
 npm test
 ```

@@ -164,8 +164,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow.
 
 ### Running unit tests (Vitest)
 
-Unit tests cover the pure modules in `lib/` and component flows, run with
-[Vitest](https://vitest.dev/):
+Unit tests cover `lib/`, `components/`, `hooks/`, `app/`, `scripts/`, and the root
+`middleware.ts`, run with [Vitest](https://vitest.dev/):
 
 ```bash
 npm test
