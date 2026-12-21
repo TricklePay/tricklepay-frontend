@@ -198,7 +198,7 @@ export function parseStreamEvent(value: unknown, path = "response"): StreamEvent
 
   requireString(value, "txHash", path);
 
-  for (const key of ["sender", "recipient", "token"]) {
+  for (const key of ["sender", "recipient", "destination", "token"]) {
     const field = value[key];
     if (field !== undefined && field !== null && typeof field !== "string") {
       fail(`${path}.${key}`, "must be a string or null", field);

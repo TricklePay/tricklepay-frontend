@@ -100,6 +100,7 @@ const EVENT_CSV_COLUMNS = [
   "Amount",
   "Recipient Amount",
   "Sender Refund",
+  "Destination",
 ] as const;
 
 function eventRow(event: StreamEvent, streamToken: string, decimals: number): string[] {
@@ -116,6 +117,7 @@ function eventRow(event: StreamEvent, streamToken: string, decimals: number): st
     exact(event.totalAmount ?? event.amount),
     exact(event.recipientAmount),
     exact(event.senderRefund),
+    event.destination ?? "",
   ];
 }
 

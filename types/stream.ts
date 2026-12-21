@@ -93,6 +93,8 @@ export interface StreamEvent {
   sender?: string | null;
   /** Recipient address for created/withdrawn/cancelled events, if present */
   recipient?: string | null;
+  /** Destination address for withdrawn events when sent elsewhere, if present */
+  destination?: string | null;
   /** Token contract address for created events, if present */
   token?: string | null;
   /** Total amount for created events, in base units as a decimal string */

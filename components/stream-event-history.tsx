@@ -26,7 +26,11 @@ function formatEventAmounts(event: StreamEvent, streamToken: string): string | n
 
   if (event.kind === "withdrawn") {
     if (event.amount != null) {
-      return formatTokenAmount(event.amount, token);
+      const base = formatTokenAmount(event.amount, token);
+      if (event.destination && event.destination !== event.recipient) {
+        return `${base} · Sent to ${event.destination}`;
+      }
+      return base;
     }
     return null;
   }
