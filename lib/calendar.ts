@@ -7,13 +7,23 @@
 
 import { downloadBlob } from "@/lib/download";
 import { formatTokenDisplay } from "@/lib/format";
+import { isBeyondDateRange } from "@/lib/timezone";
 import type { TimelineEntry } from "@/lib/withdrawal-timeline";
 import type { StreamView } from "@/types/stream";
 
 // RFC 5545 section 3.1: lines longer than 75 octets are folded with CRLF + space.
 const MAX_LINE_LENGTH = 75;
 
+/** Thrown for a time that is too far in the future to write to a calendar. */
+export class CalendarTimeRangeError extends RangeError {
+  constructor(readonly unixSeconds: string) {
+    super(`Time ${unixSeconds} is outside the range a calendar file can hold.`);
+    this.name = "CalendarTimeRangeError";
+  }
+}
+
 function icsUtc(unixSeconds: string): string {
+  if (isBeyondDateRange(unixSeconds)) throw new CalendarTimeRangeError(unixSeconds);
   return new Date(Number(unixSeconds) * 1000)
     .toISOString()
     .replace(/[-:]/g, "")

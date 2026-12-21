@@ -23,7 +23,7 @@ import { formatTokenAmount } from "@/lib/format";
 import { formatSchedule, NO_CLIFF_LABEL } from "@/lib/schedule";
 import { navigateBack } from "@/lib/scroll";
 import { isStreamRecipient, isStreamSender } from "@/lib/stream-role";
-import { resolvedTimeZoneLabel } from "@/lib/timezone";
+import { isBeyondDateRange, resolvedTimeZoneLabel } from "@/lib/timezone";
 import { cliffPositionBps } from "@/lib/vesting";
 import type { StreamEvent, StreamView } from "@/types/stream";
 
@@ -235,10 +235,18 @@ export function StreamDetail({
       <button
         type="button"
         onClick={() => downloadIcs(`stream-${stream.id}.ics`, streamToIcs(stream))}
-        className="mt-3 inline-flex items-center justify-center min-h-[44px] rounded border border-neutral-700 px-3 py-2 text-xs text-neutral-400 hover:border-neutral-500 hover:text-neutral-200"
+        // streamToIcs throws CalendarTimeRangeError for such a stream.
+        disabled={isBeyondDateRange(stream.endTime)}
+        aria-describedby={isBeyondDateRange(stream.endTime) ? "calendar-unavailable" : undefined}
+        className="mt-3 inline-flex items-center justify-center min-h-[44px] rounded border border-neutral-700 px-3 py-2 text-xs text-neutral-400 hover:border-neutral-500 hover:text-neutral-200 disabled:cursor-not-allowed disabled:opacity-50"
       >
         Add to calendar
       </button>
+      {isBeyondDateRange(stream.endTime) && (
+        <p id="calendar-unavailable" className="mt-1 text-xs text-neutral-500">
+          This stream ends too far in the future to add to a calendar.
+        </p>
+      )}
       {isStreamRecipient(stream, wallet.address) &&
         (stream.status === "streaming" || stream.status === "pending") && (
           <WithdrawalNotifyToggle stream={stream} withdrawable={accrual.withdrawable} />
