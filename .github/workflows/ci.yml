@@ -182,6 +182,39 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  security-headers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts
+
+      - name: Build production app
+        run: npm run build
+        env:
+          NEXT_PUBLIC_MOCK_API: "true"
+          NEXT_PUBLIC_CONTRACT_ID: "CA3D5KRYM6CB7OWQ6TWYRR3Z4T7GNZLKERYNZGGA5SOAOPIFY6YQGAXE"
+
+      - name: Check the security headers
+        run: |
+          npm run start -- --port 3000 > /tmp/next-start.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          if ! curl -fsS --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:3000 > /dev/null; then
+            cat /tmp/next-start.log
+            exit 1
+          fi
+
+          node scripts/check-security-headers.mjs http://127.0.0.1:3000
+
   lighthouse:
     runs-on: ubuntu-latest
     timeout-minutes: 10
