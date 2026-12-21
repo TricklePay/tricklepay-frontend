@@ -63,7 +63,22 @@ jobs:
 
       - run: npm run typecheck
 
-      - run: npm test
+      - name: Run tests
+        env:
+          NO_COLOR: "1"
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee "$RUNNER_TEMP/vitest.log"
+
+      - name: Summarise Vitest results
+        if: always()
+        run: |
+          {
+            echo "### Vitest (Node ${{ matrix.node-version }})"
+            echo '```'
+            grep -E 'FAIL|Test Files|Tests +[0-9]' "$RUNNER_TEMP/vitest.log" | tail -n 100 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - run: npm run build
         env:
@@ -159,11 +174,25 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Run Playwright end-to-end tests
-        run: npm run test:e2e
+        run: |
+          set -o pipefail
+          npm run test:e2e 2>&1 | tee "$RUNNER_TEMP/playwright.log"
         env:
           CI: "true"
+          NO_COLOR: "1"
+
+      - name: Summarise Playwright results
+        if: always()
+        run: |
+          {
+            echo "### Playwright"
+            echo '```'
+            grep -E '^ +([0-9]+\) |[0-9]+ (passed|failed|flaky|skipped))' "$RUNNER_TEMP/playwright.log" | head -n 100 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Playwright HTML report
+        id: playwright-report
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -172,6 +201,12 @@ jobs:
           # Keep failure artifacts for 7 days to debug without retaining build logs indefinitely.
           retention-days: 7
           if-no-files-found: ignore
+
+      - name: Link the Playwright report
+        if: failure() && steps.playwright-report.outputs.artifact-url != ''
+        env:
+          REPORT_URL: ${{ steps.playwright-report.outputs.artifact-url }}
+        run: echo "[Playwright report]($REPORT_URL)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Playwright traces
         if: failure()
