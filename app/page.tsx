@@ -61,6 +61,7 @@ function StreamSection({
   sort,
   emptyMessage,
   showCreateLink = false,
+  showWithdrawable = false,
   className,
 }: {
   title: string;
@@ -71,6 +72,8 @@ function StreamSection({
   sort: StreamSortOption;
   emptyMessage: string;
   showCreateLink?: boolean;
+  /** Also show the sum of `withdrawable` per token (the recipient's view). */
+  showWithdrawable?: boolean;
   className?: string;
 }) {
   // The backend pages the full list. Filter only the rows loaded so far.
@@ -85,6 +88,8 @@ function StreamSection({
     : `Load more (${remaining}${filter === "all" ? "" : " unfiltered"} remaining)`;
   useTokenDecimals(visible.map((stream) => stream.token));
   const total = formatStreamsTotal(visible);
+  // Same rows as `total`, so it follows the status filter, token filter and search.
+  const withdrawableTotal = formatStreamsTotal(visible, "withdrawable");
   // The export needs every token's real decimals, so it stays off until they are read.
   const decimalsPending = visible.some((stream) => getCachedTokenDecimals(stream.token) === null);
   // Single timer for both the countdown labels and the freshness label.
@@ -178,6 +183,14 @@ function StreamSection({
           <span className="sr-only">Total streamed, the sum of stream amounts across visible streams. </span>
           Total streamed (sum of stream amounts):{" "}
           <span className="font-medium tabular-nums text-neutral-300">{total}</span>
+        </p>
+      )}
+
+      {!page.loading && showWithdrawable && (
+        <p className="mb-3 text-xs text-neutral-500">
+          <span className="sr-only">Total withdrawable, the sum of withdrawable amounts across visible streams. </span>
+          Total withdrawable (sum of withdrawable amounts):{" "}
+          <span className="font-medium tabular-nums text-neutral-300">{withdrawableTotal}</span>
         </p>
       )}
 
@@ -577,6 +590,7 @@ function Dashboard() {
         addressQuery={addressQuery}
         sort={sort}
         emptyMessage="No incoming streams."
+        showWithdrawable
         className="mb-10"
       />
 
