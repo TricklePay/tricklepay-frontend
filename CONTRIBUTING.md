@@ -325,6 +325,8 @@ If you knowingly need to bypass the pre-commit checks (e.g. for temporary work-i
    first failure. You can still run any of them individually while iterating
    (for example, `npm run lint` — note that lint warnings fail the build via
    `--max-warnings 0`).
+   Run `npm run format` to format files with Prettier, and `npm run format:check` to
+   check them.
    CI runs lint, typecheck, test and build as separate steps. It does not run
    `npm run budget` yet, so run `npm run check` locally before pushing.
 

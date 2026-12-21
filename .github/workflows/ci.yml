@@ -54,6 +54,11 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-
 
+      # Report only until the tree has been formatted in a commit of its own. Then remove
+      # continue-on-error so that unformatted files fail the build.
+      - run: npm run format:check
+        continue-on-error: true
+
       - run: npm run lint
 
       - run: npm run typecheck
