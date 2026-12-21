@@ -2,7 +2,7 @@ import { Contract, Keypair, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { invoke } from "@/lib/contract-invoke";
-import { cancel, createStream, withdraw, withdrawAmount } from "@/lib/contract-operations";
+import { cancel, createStream, topupStream, withdraw, withdrawAmount } from "@/lib/contract-operations";
 
 vi.mock("@/lib/contract-invoke", () => ({ invoke: vi.fn() }));
 vi.mock("@/lib/contract-network", () => ({ server: vi.fn(() => ({})) }));
@@ -127,5 +127,16 @@ describe("contract operations", () => {
     const { method, args } = decodeBuiltOperation();
     expect(method).toBe("create_stream_with_reference");
     expect(scValToNative(args[7])).toBe("INV-2026-001");
+  });
+
+  it("builds topup_stream and rejects non-positive amounts", async () => {
+    await expect(topupStream(SENDER, 4n, 0n)).rejects.toThrow(/greater than zero/);
+
+    await topupStream(SENDER, 4n, 500n);
+    const { method, args } = decodeBuiltOperation();
+    expect(method).toBe("topup_stream");
+    expect(scvTypes(args)).toEqual(["scvU64", "scvI128"]);
+    expect(scValToNative(args[0])).toBe(4n);
+    expect(scValToNative(args[1])).toBe(500n);
   });
 });

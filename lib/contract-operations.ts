@@ -110,3 +110,40 @@ export async function cancel(
     onStageChange,
   );
 }
+
+function topupOperation(contract: Contract, streamId: bigint, amount: bigint): xdr.Operation {
+  return contract.call(
+    "topup_stream",
+    nativeToScVal(streamId, { type: "u64" }),
+    nativeToScVal(amount, { type: "i128" }),
+  );
+}
+
+/**
+ * Adds tokens to an active stream via `topup_stream(id, amount)`.
+ */
+export async function topupStream(
+  caller: string,
+  streamId: bigint,
+  amount: bigint,
+  onStageChange?: (stage: TxStage) => void,
+): Promise<string> {
+  if (amount <= 0n) {
+    throw new Error("Top-up amount must be greater than zero.");
+  }
+  return invoke(caller, (contract) => topupOperation(contract, streamId, amount), onStageChange);
+}
+
+/**
+ * Best-effort network fee estimate for `topup_stream`, in stroops.
+ */
+export async function estimateTopupFee(
+  caller: string,
+  streamId: bigint,
+  amount: bigint,
+): Promise<bigint> {
+  const prepared = await buildAndPrepareTransaction(server(), caller, (contract) =>
+    topupOperation(contract, streamId, amount),
+  );
+  return BigInt(prepared.fee);
+}
