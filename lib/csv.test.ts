@@ -143,3 +143,11 @@ describe("streamsToCsv", () => {
     ]);
   });
 });
+
+describe("streamsToCsv beyond the Date range", () => {
+  it("writes the raw seconds for a time that cannot be shown", () => {
+    const csv = streamsToCsv([{ ...BASE_STREAM, endTime: "18446744073709551615" }]);
+
+    expect(csv.split("\r\n")[1].split(",")[11]).toBe("18446744073709551615");
+  });
+});
