@@ -39,7 +39,7 @@ export const CONTRACT_ERROR_MESSAGES: Record<number, string> = {
   10: "That amount is too large. The total must not exceed 9223372036854775807.",
   11: "The stream's end time has already passed — choose an end time in the future.",
   12: "No new streams can be created on this contract — it has run out of stream ids.",
-  13: "Invalid participants — the sender and recipient must be different accounts, and neither can be the token or the stream contract.",
+  13: "Invalid participants — a participant cannot be the stream or token contract, or violates batch rules.",
   14: "Batch is too large — reduce the number of streams in this batch.",
   15: "Batch cannot be empty — include at least one stream.",
   16: "Reference is too long — keep it to 64 bytes or fewer.",

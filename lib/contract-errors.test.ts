@@ -43,7 +43,7 @@ describe("contract error table coverage", () => {
   it("maps the codes added after 10 to their meaning", () => {
     expect(parseContractError("Error(Contract, #11)")).toMatch(/end time has already passed/);
     expect(parseContractError("Error(Contract, #12)")).toMatch(/run out of stream ids/);
-    expect(parseContractError("Error(Contract, #13)")).toMatch(/sender and recipient must be different/);
+    expect(parseContractError("Error(Contract, #13)")).toMatch(/stream or token contract/);
     expect(parseContractError("Error(Contract, #14)")).toMatch(/Batch is too large/);
     expect(parseContractError("Error(Contract, #15)")).toMatch(/Batch cannot be empty/);
     expect(parseContractError("Error(Contract, #16)")).toMatch(/Reference is too long/);
