@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { JSX } from "react";
 
 import { AddressWithLabel } from "@/components/address-label";
+import { SelfStreamBadge } from "@/components/self-stream-badge";
 import { StreamStatusBadge } from "@/components/stream-status-badge";
 import { useTokenDecimals } from "@/hooks/use-token-decimals";
 import { useTokenMetadata } from "@/hooks/use-token-metadata";
@@ -30,7 +31,10 @@ export function StreamCard({ stream }: { stream: StreamView }): JSX.Element {
       className="block rounded-lg border border-neutral-800 bg-neutral-950 p-4 hover:border-neutral-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2"
     >
       <div className="mb-3 flex items-center justify-between">
-        <span className="font-mono text-sm text-neutral-300">#{stream.id}</span>
+        <span className="flex items-center gap-2">
+          <span className="font-mono text-sm text-neutral-300">#{stream.id}</span>
+          <SelfStreamBadge stream={stream} />
+        </span>
         <StreamStatusBadge status={stream.status} />
       </div>
       <div className="grid grid-cols-2 gap-3 text-xs">
