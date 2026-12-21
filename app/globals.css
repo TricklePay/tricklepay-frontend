@@ -118,3 +118,58 @@
   }
 }
 
+
+/* ── PRINT ───────────────────────────────────────────────────────────────────
+   A printed stream page is kept as a record, so it should be light, plain and
+   free of chrome. This re-points the neutral ramp to the light values (the same
+   ones as :root.light above) whatever theme is on screen, hides the header,
+   footer, banners and every control, and keeps the figures, schedule and event
+   history. See docs/print-styles.md for how to check it. */
+@media print {
+  :root {
+    color-scheme: light;
+    --color-neutral-50: #0a0a0a;
+    --color-neutral-100: #171717;
+    --color-neutral-200: #262626;
+    --color-neutral-300: #404040;
+    --color-neutral-400: #525252;
+    --color-neutral-500: #737373;
+    --color-neutral-600: #a3a3a3;
+    --color-neutral-700: #d4d4d4;
+    --color-neutral-800: #e5e5e5;
+    --color-neutral-900: #f5f5f5;
+    --color-neutral-950: #ffffff;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #171717 !important;
+  }
+
+  /* Page chrome and action controls. `data-print-hide` is the opt-in for any
+     future control that is not a <button>. */
+  header,
+  footer,
+  nav,
+  button,
+  [role="alert"],
+  [data-print-hide],
+  a[href="#main-content"] {
+    display: none !important;
+  }
+
+  /* Keep the progress bar fill visible on a white page. */
+  [role="progressbar"],
+  [role="progressbar"] > div {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* Show where an external link goes, since it cannot be clicked on paper. */
+  main a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.75em;
+    word-break: break-all;
+  }
+}
