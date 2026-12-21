@@ -11,6 +11,7 @@ export interface CreateStreamParams {
   startTime: bigint;
   endTime: bigint;
   cliffTime: bigint;
+  reference?: string;
 }
 
 /** A stage in the build -> sign -> submit -> confirm lifecycle of a contract invocation. */

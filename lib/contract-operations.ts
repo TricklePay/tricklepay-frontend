@@ -13,6 +13,23 @@ import type { CreateStreamParams, TxStage } from "@/types/contract";
 // Builds the create_stream contract call. Shared by the real invocation and
 // the fee estimate so both simulate exactly the same operation.
 function createStreamOperation(contract: Contract, params: CreateStreamParams): xdr.Operation {
+  const ref = params.reference?.trim() ?? "";
+  if (ref.length > 0) {
+    if (new TextEncoder().encode(ref).length > 64) {
+      throw new Error("Reference must be 64 bytes or fewer.");
+    }
+    return contract.call(
+      "create_stream_with_reference",
+      new Address(params.sender).toScVal(),
+      new Address(params.recipient).toScVal(),
+      new Address(params.token).toScVal(),
+      nativeToScVal(params.totalAmount, { type: "i128" }),
+      nativeToScVal(params.startTime, { type: "u64" }),
+      nativeToScVal(params.endTime, { type: "u64" }),
+      nativeToScVal(params.cliffTime, { type: "u64" }),
+      nativeToScVal(ref, { type: "string" }),
+    );
+  }
   return contract.call(
     "create_stream",
     new Address(params.sender).toScVal(),
