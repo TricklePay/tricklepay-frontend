@@ -20,6 +20,9 @@ export function CancelStreamControl({
   confirming,
   busy,
   cancelling,
+  preview = null,
+  previewLoading = false,
+  previewError = null,
   onRequestCancel,
   onConfirm,
   onDismiss,
@@ -27,6 +30,9 @@ export function CancelStreamControl({
   confirming: boolean;
   busy: boolean;
   cancelling: boolean;
+  preview?: { recipientAmount: string; senderRefund: string } | null;
+  previewLoading?: boolean;
+  previewError?: string | null;
   onRequestCancel: () => void;
   onConfirm: () => void;
   onDismiss: () => void;
@@ -88,6 +94,28 @@ export function CancelStreamControl({
         claimable by the recipient, and any unstreamed balance returns to the
         sender. This cannot be undone.
       </p>
+      {previewLoading && (
+        <p role="status" className="text-xs text-red-200/80">
+          Simulating cancel preview…
+        </p>
+      )}
+      {!previewLoading && previewError && (
+        <p role="alert" className="text-xs text-amber-300">
+          Preview unavailable ({previewError}).
+        </p>
+      )}
+      {!previewLoading && !previewError && preview && (
+        <dl className="grid grid-cols-2 gap-2 rounded border border-red-900/60 bg-red-950/30 p-2 text-xs text-red-100">
+          <div>
+            <dt className="text-red-300/80">Recipient receives</dt>
+            <dd className="font-mono font-semibold">{preview.recipientAmount}</dd>
+          </div>
+          <div>
+            <dt className="text-red-300/80">Sender refund</dt>
+            <dd className="font-mono font-semibold">{preview.senderRefund}</dd>
+          </div>
+        </dl>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
