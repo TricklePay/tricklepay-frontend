@@ -69,7 +69,9 @@ See also [Running locally](#running-locally) for the short version,
   network-mismatch warning.
 - **Dashboard** splitting streams into incoming (you receive) and outgoing
   (you send). The status filter, sort and token filter live in the URL; see
-  [docs/dashboard-url-parameters.md](docs/dashboard-url-parameters.md).
+  [docs/dashboard-url-parameters.md](docs/dashboard-url-parameters.md). The
+  lists refresh in the background; see
+  [docs/dashboard-refresh.md](docs/dashboard-refresh.md).
 - **Live balances** — a streaming stream's withdrawable amount is recomputed
   every second client-side, using the same linear vesting math as the contract,
   so it climbs in real time without polling.
