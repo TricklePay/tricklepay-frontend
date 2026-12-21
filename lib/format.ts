@@ -262,3 +262,33 @@ export function timeAgo(pastMs: number, nowMs: number = Date.now()): string {
   const days = Math.floor(hours / 24);
   return `${days} day${plural(days)} ago`;
 }
+
+/**
+ * Formats a hex-encoded stream reference (up to 64 bytes) as UTF-8 text when
+ * valid and printable, falling back to the raw hex string otherwise.
+ * Returns null when the reference is empty or absent.
+ */
+export function formatStreamReference(
+  reference: string | null | undefined,
+): { text: string; isHex: boolean } | null {
+  if (!reference) return null;
+  const trimmed = reference.trim();
+  if (!trimmed) return null;
+  const normalized = trimmed.startsWith("0x") || trimmed.startsWith("0X") ? trimmed.slice(2) : trimmed;
+  if (!normalized) return null;
+  if (normalized.length % 2 === 0 && /^[0-9a-fA-F]+$/.test(normalized)) {
+    const bytes = new Uint8Array(normalized.length / 2);
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = parseInt(normalized.slice(i * 2, i * 2 + 2), 16);
+    }
+    try {
+      const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      if (decoded.length > 0 && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(decoded)) {
+        return { text: decoded, isHex: false };
+      }
+    } catch {
+      // Invalid UTF-8 falls back to hex display.
+    }
+  }
+  return { text: trimmed, isHex: true };
+}

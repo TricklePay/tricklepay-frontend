@@ -60,6 +60,9 @@ export interface StreamView {
    * 10000 basis points = 100% completion.
    */
   progress: number;
+
+  /** Optional stream reference up to 64 bytes, hex-encoded */
+  reference?: string | null;
 }
 
 // A page of streams. `total` is the number of streams matching the query across

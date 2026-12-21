@@ -133,6 +133,14 @@ export function parseStreamView(value: unknown, path = "response"): StreamView {
     fail(`${path}.progress`, "must be a finite number", progress);
   }
 
+  if (
+    value.reference !== undefined &&
+    value.reference !== null &&
+    typeof value.reference !== "string"
+  ) {
+    fail(`${path}.reference`, "must be a string", value.reference);
+  }
+
   return value as unknown as StreamView;
 }
 
