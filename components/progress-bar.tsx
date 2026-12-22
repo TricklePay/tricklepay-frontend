@@ -15,6 +15,16 @@ export interface ProgressBarProps {
 }
 
 /**
+ * Converts basis points (0 to 10 000) to a percentage from 0 to 100. A value
+ * that is not a finite number (NaN, Infinity) counts as 0, so the bar never
+ * renders `width: NaN%` or a non-integer `aria-valuenow`.
+ */
+function toPercent(basisPoints: number): number {
+  if (!Number.isFinite(basisPoints)) return 0;
+  return Math.min(100, Math.max(0, basisPoints / 100));
+}
+
+/**
  * A thin progress bar. `value` is in basis points (0 to 10000), matching the
  * contract's progress figure. With `cliff`, a tick on the bar and a label
  * beneath it show when withdrawals begin, so a stream sitting at zero reads as
@@ -25,7 +35,7 @@ export function ProgressBar({
   label = "Stream vesting progress",
   cliff,
 }: ProgressBarProps): JSX.Element {
-  const pct = Math.min(100, Math.max(0, value / 100));
+  const pct = toPercent(value);
   const bar = (
     <div
       role="progressbar"
@@ -44,7 +54,7 @@ export function ProgressBar({
 
   if (!cliff) return bar;
 
-  const cliffPct = Math.min(100, Math.max(0, cliff.position / 100));
+  const cliffPct = toPercent(cliff.position);
   // Anchor the label to whichever side has room, so it never overflows the bar.
   const labelStyle =
     cliffPct > 50 ? { right: `${100 - cliffPct}%`, textAlign: "right" as const } : { left: `${cliffPct}%` };
