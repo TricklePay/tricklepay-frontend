@@ -1,16 +1,39 @@
 # Content-Security-Policy
 
-`next.config.ts` sets a `Content-Security-Policy` header on every route, next to
+`middleware.ts` sets a `Content-Security-Policy` header on every page response.
+It builds the policy per request with `buildCsp` in `lib/csp.ts`, because each
+response carries a fresh nonce. `next.config.ts` still sets the static headers
 `X-Frame-Options`, `Referrer-Policy` and `X-Content-Type-Options`. The wallet
-signing flows it protects are not confined to one page, so the policy applies
-to `/(.*)`.
+signing flows the policy protects are not confined to one page, so it applies
+to every route except static assets and prefetches.
+
+## Nonce, theme script hash and `strict-dynamic`
+
+In production `script-src` is `'self'`, a nonce, a hash and `'strict-dynamic'`:
+
+- **Nonce.** The middleware creates a new random nonce for every request, puts it
+  in the policy as `'nonce-<value>'` and passes it to Next.js in the `x-nonce`
+  request header. Next.js stamps it on the scripts it renders, such as the
+  hydration data. This makes every page dynamically rendered.
+- **Theme script hash.** The theme bootstrap in `app/layout.tsx` must run before
+  any bundle loads, so it cannot carry the per-request nonce. Instead the policy
+  allows it by `'sha256-<hash>'`, the SHA-256 of `THEME_INIT_SCRIPT` in
+  `lib/theme.ts`. The middleware computes the hash once and reuses it. Changing
+  that script changes the hash automatically.
+- **`strict-dynamic`.** Scripts loaded by an allowed script are trusted too, so
+  the Next.js bundles it loads need no listing. Host sources and
+  `'unsafe-inline'` are ignored by browsers that support it.
+
+In development `script-src` is `'self' 'unsafe-inline' 'unsafe-eval'`, because
+Fast Refresh evaluates updated modules and the dev overlay injects inline
+scripts. Neither is sent in production.
 
 ## Directives
 
 | Directive | Value | Why |
 | --- | --- | --- |
 | `default-src` | `'self'` | Anything not listed below can only load from the app's own origin. |
-| `script-src` | `'self' 'unsafe-inline'` (plus `'unsafe-eval'` in development) | The theme bootstrap script in `app/layout.tsx` must run before any bundle loads, and Next.js emits an inline hydration data script. Development adds `'unsafe-eval'` because Fast Refresh evaluates updated modules; production builds do not need it. |
+| `script-src` | Production: `'self'`, a per-request nonce, the theme script hash and `'strict-dynamic'`. Development: `'self' 'unsafe-inline' 'unsafe-eval'` | See the section above. No `'unsafe-inline'` is sent in production. |
 | `style-src` | `'self' 'unsafe-inline'` | `components/progress-bar.tsx` sets its fill width through an inline `style` attribute, which `style-src` governs like a `<style>` tag. |
 | `img-src` | `'self' data:` | Local images and inline data URIs. |
 | `font-src` | `'self' data:` | Local fonts and inline data URIs. |
@@ -34,19 +57,19 @@ deployment does not need the policy edited by hand:
   `NEXT_PUBLIC_RPC_URL` is unset.
 
 An unset or malformed URL is skipped instead of throwing, because
-`next.config.ts` runs at build and start time. Duplicates are removed.
+`lib/csp.ts` is loaded by the middleware on every start. Duplicates are removed.
 
-The header is computed when the server starts or builds, so change the
-environment variable and restart or rebuild to pick up a new origin.
+The origins are read when `lib/csp.ts` loads, so change the environment
+variable and restart or rebuild to pick up a new origin.
 
 ## How to change it
 
 1. To allow a new API or RPC host, set `NEXT_PUBLIC_API_URL` or
    `NEXT_PUBLIC_RPC_URL`. No code change is needed.
 2. To allow another origin, for example a new service the app calls, add it to
-   the `connectSrc` array in `next.config.ts`.
-3. To change any other directive, edit the `CSP` array in `next.config.ts` and
-   explain the reason in a comment next to it.
+   the `connectSrc` array in `lib/csp.ts`.
+3. To change any other directive, edit the array returned by `buildCsp` in
+   `lib/csp.ts` and explain the reason in a comment next to it.
 4. Run the app and check the browser console for `Refused to ...` messages. A
    blocked request names the directive that blocked it.
 
@@ -56,12 +79,6 @@ still refuse to frame it.
 
 ## Known compromises
 
-- **`script-src 'unsafe-inline'`.** Needed for the theme bootstrap script and
-  Next.js hydration data. It weakens protection against injected inline
-  scripts. Path to remove it: generate a per-request nonce in middleware, pass
-  it to the inline scripts, and replace `'unsafe-inline'` with
-  `'nonce-<value>'` (with `'strict-dynamic'` if needed). This makes every page
-  dynamically rendered.
 - **`style-src 'unsafe-inline'`.** Needed for the progress bar's dynamic width.
   Path to remove it: drive the width with a CSS custom property set through a
   class or the CSSOM instead of an inline `style` attribute, or use a nonce.

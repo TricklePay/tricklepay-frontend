@@ -168,3 +168,21 @@ describe("filterStreamsByQuery / filterStreamsByAddress", () => {
     expect(result.map((s) => s.id)).toEqual(["202"]);
   });
 });
+
+describe("label search", () => {
+  const s = stream();
+  const labels = { [s.recipient]: "Acme Payroll" };
+
+  it("matches part of a label, ignoring case and surrounding spaces", () => {
+    expect(matchesStreamQuery(s, "  acme ", labels)).toBe(true);
+  });
+
+  it("does not match a label nobody used", () => {
+    expect(matchesStreamQuery(s, "rent", labels)).toBe(false);
+  });
+
+  it("filters a list by label", () => {
+    const other = stream({ id: "421", recipient: "GCCZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7" });
+    expect(filterStreamsByQuery([s, other], "payroll", labels)).toEqual([s]);
+  });
+});

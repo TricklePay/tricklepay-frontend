@@ -26,6 +26,8 @@ private keys, but issues here can still affect user safety. In scope:
 - **Client-side data handling** — exposure of data that should stay local
   (e.g. anything derived from the connected wallet) to third parties the user
   didn't intend.
+- **Browser isolation headers** — `Cross-Origin-Opener-Policy: same-origin`
+  is sent on all routes to isolate the app from cross-origin windows.
 
 Out of scope: the streaming contract's on-chain logic and the backend
 indexer/API — report those to **tricklepay-contracts** and

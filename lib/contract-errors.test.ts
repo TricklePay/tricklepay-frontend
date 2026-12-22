@@ -17,10 +17,10 @@ import {
 // When the contract adds a variant, add its code to this list. The tests below
 // then fail until the client gives it a message — the table has already fallen
 // behind the contract once (11 to 13 were missing).
-const CONTRACT_ERROR_CODES = [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as const;
+const CONTRACT_ERROR_CODES = [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] as const;
 
-// error.rs documents the next unused discriminant; today it is 14.
-const NEXT_UNUSED_CODE = 14;
+// error.rs documents the next unused discriminant; today it is 17.
+const NEXT_UNUSED_CODE = 17;
 
 describe("contract error table coverage", () => {
   it.each(CONTRACT_ERROR_CODES)("has a message for contract error code %i", (code) => {
@@ -43,7 +43,10 @@ describe("contract error table coverage", () => {
   it("maps the codes added after 10 to their meaning", () => {
     expect(parseContractError("Error(Contract, #11)")).toMatch(/end time has already passed/);
     expect(parseContractError("Error(Contract, #12)")).toMatch(/run out of stream ids/);
-    expect(parseContractError("Error(Contract, #13)")).toMatch(/sender and recipient must be different/);
+    expect(parseContractError("Error(Contract, #13)")).toMatch(/stream or token contract/);
+    expect(parseContractError("Error(Contract, #14)")).toMatch(/Batch is too large/);
+    expect(parseContractError("Error(Contract, #15)")).toMatch(/Batch cannot be empty/);
+    expect(parseContractError("Error(Contract, #16)")).toMatch(/Reference is too long/);
   });
 
   it("still falls back, with the raw code, for the first code the contract has not used", () => {

@@ -131,6 +131,26 @@ describe("StreamDetail", () => {
     expect(text).toContain(NO_CLIFF_LABEL);
   });
 
+  it("shows a Created row when the stream has a creation time", async () => {
+    const created = "1699990000";
+    await act(async () => {
+      root.render(<StreamDetail stream={{ ...STREAM, chainCreatedAt: created }} onComplete={vi.fn()} />);
+    });
+
+    const labels = Array.from(container.querySelectorAll("dt")).map((dt) => dt.textContent);
+    expect(labels).toContain("Created");
+    expect(container.textContent).toContain(formatTime(created));
+  });
+
+  it.each([[undefined], [null]])("omits the Created row when chainCreatedAt is %s", async (value) => {
+    await act(async () => {
+      root.render(<StreamDetail stream={{ ...STREAM, chainCreatedAt: value }} onComplete={vi.fn()} />);
+    });
+
+    const labels = Array.from(container.querySelectorAll("dt")).map((dt) => dt.textContent);
+    expect(labels).not.toContain("Created");
+  });
+
   it("passes the connected wallet through so that party's actions appear", async () => {
     vi.mocked(useWallet).mockReturnValue({ ...NO_WALLET, address: STREAM.recipient });
 

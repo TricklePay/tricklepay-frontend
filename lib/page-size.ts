@@ -3,6 +3,8 @@
 // selector) and hooks/use-stream-page.ts (where the choice is used as the
 // request's `limit`).
 
+import { readLocalStorage, writeLocalStorage } from "@/lib/storage";
+
 export type PageSize = 10 | 25 | 50 | 100;
 
 // The API's own limit ceiling: a selector must never offer more than this.
@@ -20,31 +22,15 @@ export function isPageSize(value: number): value is PageSize {
 
 /** Restores the page-size choice saved in localStorage, or the default if none is stored or it is invalid. */
 export function readPageSize(): PageSize {
-  if (typeof window === "undefined") {
+  const raw = readLocalStorage(PAGE_SIZE_STORAGE_KEY);
+  if (!raw) {
     return DEFAULT_PAGE_SIZE;
   }
 
-  try {
-    const raw = window.localStorage.getItem(PAGE_SIZE_STORAGE_KEY);
-    if (!raw) {
-      return DEFAULT_PAGE_SIZE;
-    }
-
-    const parsed = Number(raw);
-    return isPageSize(parsed) ? parsed : DEFAULT_PAGE_SIZE;
-  } catch {
-    return DEFAULT_PAGE_SIZE;
-  }
+  const parsed = Number(raw);
+  return isPageSize(parsed) ? parsed : DEFAULT_PAGE_SIZE;
 }
 
 export function writePageSize(size: PageSize): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  try {
-    window.localStorage.setItem(PAGE_SIZE_STORAGE_KEY, String(size));
-  } catch {
-    // Ignore storage failures from private browsing or quota limits.
-  }
+  writeLocalStorage(PAGE_SIZE_STORAGE_KEY, String(size));
 }

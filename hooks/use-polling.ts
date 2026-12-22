@@ -35,13 +35,29 @@ export function usePolling(
 
     let controller: AbortController | null = null;
     let interval: ReturnType<typeof setInterval> | null = null;
+    let running = false;
 
     const run = () => {
-      // Abort any still-pending request from the previous tick or cleanup.
-      controller?.abort();
+      // A slow request keeps going: skip this tick instead of aborting it.
+      if (running) return;
       const current = new AbortController();
       controller = current;
-      void fnRef.current(current.signal);
+      running = true;
+      const done = () => {
+        if (controller === current) running = false;
+      };
+      let result: void | Promise<void>;
+      try {
+        result = fnRef.current(current.signal);
+      } catch (error) {
+        done();
+        throw error;
+      }
+      if (result && typeof result.then === "function") {
+        void result.finally(done);
+      } else {
+        done();
+      }
     };
 
     const stop = () => {
@@ -51,6 +67,7 @@ export function usePolling(
       }
       controller?.abort();
       controller = null;
+      running = false;
     };
 
     const start = () => {

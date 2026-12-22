@@ -1,6 +1,7 @@
 import type { JSX } from "react";
 
 import { AddressBookControls } from "@/components/address-book-controls";
+import { ClearBrowserData } from "@/components/clear-browser-data";
 import { CopyButton } from "@/components/copy-button";
 import { config } from "@/lib/config";
 import { contractExplorerUrl } from "@/lib/explorer";
@@ -37,6 +38,9 @@ export function Footer(): JSX.Element {
       </div>
       <div className="mx-auto mt-3 max-w-4xl px-6 text-xs text-neutral-500">
         <AddressBookControls />
+      </div>
+      <div className="mx-auto flex max-w-4xl justify-center px-6 pt-3 text-xs text-neutral-500">
+        <ClearBrowserData />
       </div>
     </footer>
   );

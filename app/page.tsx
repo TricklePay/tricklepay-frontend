@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type JSX, Suspense, useCallback, useEffect, useState } from "react";
+import { type JSX, Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { BrowserSupportNote } from "@/components/browser-support-note";
 import { CopyButton } from "@/components/copy-button";
@@ -15,19 +15,23 @@ import { useWallet } from "@/components/wallet-provider";
 import { WithdrawAll } from "@/components/withdraw-all";
 import { WithdrawalTimeline } from "@/components/withdrawal-timeline";
 import { useAccountSummary } from "@/hooks/use-account-summary";
+import { useFocusSearchShortcut } from "@/hooks/use-focus-search-shortcut";
 import { useNow } from "@/hooks/use-now";
 import { useStreamPage, type StreamPage } from "@/hooks/use-stream-page";
 import { useTokenDecimals } from "@/hooks/use-token-decimals";
 import { useTokensMetadata } from "@/hooks/use-token-metadata";
 import { readAddressLabels } from "@/lib/address-labels";
+import { BUTTON_BASE, FOCUS_RING, OUTLINE_BUTTON } from "@/lib/button-classes";
 import { streamsToCsv } from "@/lib/csv";
 import { downloadCsv } from "@/lib/csv-download";
+import { streamsCsvFilename } from "@/lib/export-filename";
 import { formatTokenDisplay, timeAgo } from "@/lib/format";
 import { DEFAULT_PAGE_SIZE, isPageSize, PAGE_SIZE_OPTIONS, readPageSize, writePageSize, type PageSize } from "@/lib/page-size";
 import { takePendingNotice } from "@/lib/pending-notice";
 import { filterStreamsByAddress } from "@/lib/stream-search";
 import { isStreamSortOption, sortStreams, STREAM_SORT_OPTIONS, type StreamSortOption } from "@/lib/stream-sort";
 import { formatStreamsTotal } from "@/lib/stream-total";
+import { getCachedTokenDecimals } from "@/lib/token-decimals";
 import type { PendingNotice } from "@/types/notice";
 import type { StreamStatus } from "@/types/stream";
 
@@ -60,6 +64,7 @@ function StreamSection({
   sort,
   emptyMessage,
   showCreateLink = false,
+  showWithdrawable = false,
   className,
 }: {
   title: string;
@@ -70,6 +75,8 @@ function StreamSection({
   sort: StreamSortOption;
   emptyMessage: string;
   showCreateLink?: boolean;
+  /** Also show the sum of `withdrawable` per token (the recipient's view). */
+  showWithdrawable?: boolean;
   className?: string;
 }) {
   // The backend pages the full list. Filter only the rows loaded so far.
@@ -85,6 +92,10 @@ function StreamSection({
   useTokenDecimals(visible.map((stream) => stream.token));
   const total = formatStreamsTotal(visible);
   const [withLabels, setWithLabels] = useState(false);
+  // Same rows as `total`, so it follows the status filter, token filter and search.
+  const withdrawableTotal = formatStreamsTotal(visible, "withdrawable");
+  // The export needs every token's real decimals, so it stays off until they are read.
+  const decimalsPending = visible.some((stream) => getCachedTokenDecimals(stream.token) === null);
   // Single timer for both the countdown labels and the freshness label.
   // The 5 s tick is fast enough for the "Updated …" display and still
   // drives the pending-stream countdowns — having two separate useNow calls
@@ -120,7 +131,7 @@ function StreamSection({
             onClick={page.refresh}
             disabled={page.loading || page.loadingMore}
             aria-label={`Refresh ${title.toLowerCase()} streams`}
-            className="inline-flex items-center justify-center min-h-[44px] gap-1 rounded border border-neutral-800 px-3 py-2 text-xs text-neutral-500 hover:border-neutral-600 hover:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1 disabled:opacity-40"
+            className={`${BUTTON_BASE} ${FOCUS_RING} gap-1 rounded border border-neutral-800 px-3 py-2 text-xs text-neutral-500 hover:border-neutral-600 hover:text-neutral-300 focus-visible:ring-offset-1 disabled:opacity-40`}
           >
             {/* refresh / rotate icon */}
             <svg
@@ -149,14 +160,14 @@ function StreamSection({
           <button
             onClick={() =>
               downloadCsv(
-                `tricklepay-${title.toLowerCase()}-streams.csv`,
+                streamsCsvFilename(title),
                 streamsToCsv(visible, withLabels ? readAddressLabels() : undefined),
               )
             }
-            disabled={visible.length === 0}
+            disabled={visible.length === 0 || decimalsPending}
             aria-label={`Export loaded ${title.toLowerCase()} streams as CSV`}
-            title="Exports loaded rows"
-            className="inline-flex items-center justify-center min-h-[44px] gap-1 rounded border border-neutral-800 px-3 py-2 text-xs text-neutral-500 hover:border-neutral-600 hover:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1 disabled:opacity-40"
+            title={decimalsPending ? "Waiting for token decimals" : "Exports loaded rows"}
+            className={`${BUTTON_BASE} ${FOCUS_RING} gap-1 rounded border border-neutral-800 px-3 py-2 text-xs text-neutral-500 hover:border-neutral-600 hover:text-neutral-300 focus-visible:ring-offset-1 disabled:opacity-40`}
           >
             {/* download icon */}
             <svg
@@ -171,6 +182,11 @@ function StreamSection({
             </svg>
             Export CSV
           </button>
+          {decimalsPending && visible.length > 0 && (
+            <span role="status" className="text-xs text-neutral-500">
+              Export unavailable until token decimals are read
+            </span>
+          )}
         </div>
       </div>
 
@@ -179,6 +195,14 @@ function StreamSection({
           <span className="sr-only">Total streamed, the sum of stream amounts across visible streams. </span>
           Total streamed (sum of stream amounts):{" "}
           <span className="font-medium tabular-nums text-neutral-300">{total}</span>
+        </p>
+      )}
+
+      {!page.loading && showWithdrawable && (
+        <p className="mb-3 text-xs text-neutral-500">
+          <span className="sr-only">Total withdrawable, the sum of withdrawable amounts across visible streams. </span>
+          Total withdrawable (sum of withdrawable amounts):{" "}
+          <span className="font-medium tabular-nums text-neutral-300">{withdrawableTotal}</span>
         </p>
       )}
 
@@ -199,7 +223,7 @@ function StreamSection({
           <button
             onClick={page.refresh}
             disabled={page.loading || page.retryAfter !== null}
-            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded border border-neutral-700 px-3 py-2 text-xs text-neutral-400 hover:border-neutral-500 hover:text-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1 disabled:opacity-40"
+            className={`${OUTLINE_BUTTON} ${FOCUS_RING} min-w-[44px] text-neutral-400 hover:border-neutral-500 hover:text-neutral-200 focus-visible:ring-offset-1 disabled:opacity-40`}
           >
             Retry
           </button>
@@ -216,7 +240,7 @@ function StreamSection({
           <button
             onClick={page.refresh}
             disabled={page.loading}
-            className="inline-flex items-center justify-center min-h-[44px] px-3 py-1.5 text-xs font-medium text-neutral-300 hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1 disabled:opacity-40"
+            className={`${BUTTON_BASE} ${FOCUS_RING} px-3 py-1.5 text-xs font-medium text-neutral-300 hover:text-neutral-100 focus-visible:ring-offset-1 disabled:opacity-40`}
           >
             Retry
           </button>
@@ -226,14 +250,19 @@ function StreamSection({
       {page.loading ? (
         <LoadingState variant="stream-list" label={`Loading ${title.toLowerCase()} streams`} />
       ) : (
-        <StreamList streams={visible} emptyMessage={emptyText} showCreateLink={showCreate} />
+        <StreamList
+          streams={visible}
+          emptyMessage={emptyText}
+          showCreateLink={showCreate}
+          caption={`${title} streams`}
+        />
       )}
 
       {page.hasMore && (
         <button
           onClick={page.loadMore}
           disabled={page.loadingMore}
-          className="mt-4 inline-flex items-center justify-center min-h-[44px] rounded-full border border-neutral-800 px-4 py-2 text-xs text-neutral-300 hover:border-neutral-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 disabled:opacity-50"
+          className={`${BUTTON_BASE} ${FOCUS_RING} mt-4 rounded-full border border-neutral-800 px-4 py-2 text-xs text-neutral-300 hover:border-neutral-600 focus-visible:ring-offset-2 disabled:opacity-50`}
         >
           {page.loadingMore
             ? "Loading more…"
@@ -339,6 +368,8 @@ function Dashboard() {
   // asking the backend for a different one. Local state, not the URL — it
   // doesn't need to survive navigation the way the status filter does.
   const [addressQuery, setAddressQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  useFocusSearchShortcut(searchInputRef);
   const [debouncedQuery, setDebouncedQuery] = useState("");
 
   useEffect(() => {
@@ -414,6 +445,7 @@ function Dashboard() {
         <label className="flex-1">
           <span className="sr-only">Search by stream ID, token, or address</span>
           <input
+            ref={searchInputRef}
             type="search"
             value={addressQuery}
             onChange={(e) => setAddressQuery(e.target.value)}
@@ -428,7 +460,7 @@ function Dashboard() {
           <button
             onClick={() => setAddressQuery("")}
             aria-label="Clear search"
-            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded border border-neutral-700 px-3 py-2 text-xs text-neutral-500 hover:border-neutral-500 hover:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2"
+            className={`${OUTLINE_BUTTON} ${FOCUS_RING} min-w-[44px] text-neutral-500 hover:border-neutral-500 hover:text-neutral-300 focus-visible:ring-offset-2`}
           >
             Clear
           </button>
@@ -449,7 +481,7 @@ function Dashboard() {
             key={option.value}
             onClick={() => setFilter(option.value)}
             aria-pressed={filter === option.value}
-            className={`inline-flex items-center justify-center min-h-[44px] gap-1.5 rounded-full border px-3.5 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 ${
+            className={`${BUTTON_BASE} ${FOCUS_RING} gap-1.5 rounded-full border px-3.5 py-2 text-xs focus-visible:ring-offset-2 ${
               filter === option.value
                 ? "border-neutral-400 bg-neutral-800 text-neutral-100"
                 : "border-neutral-800 text-neutral-400 hover:border-neutral-600"
@@ -462,7 +494,7 @@ function Dashboard() {
           <button
             onClick={() => setFilter("all")}
             aria-label="Clear filter"
-            className="inline-flex items-center justify-center min-h-[44px] gap-1 rounded-full border border-neutral-700 px-3.5 py-2 text-xs text-neutral-500 transition-colors hover:border-neutral-500 hover:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2"
+            className={`${BUTTON_BASE} ${FOCUS_RING} gap-1 rounded-full border border-neutral-700 px-3.5 py-2 text-xs text-neutral-500 transition-colors hover:border-neutral-500 hover:text-neutral-300 focus-visible:ring-offset-2`}
           >
             {/* × icon */}
             <svg
@@ -578,6 +610,7 @@ function Dashboard() {
         addressQuery={addressQuery}
         sort={sort}
         emptyMessage="No incoming streams."
+        showWithdrawable
         className="mb-10"
       />
 

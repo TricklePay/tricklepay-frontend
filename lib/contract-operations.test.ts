@@ -2,7 +2,7 @@ import { Contract, Keypair, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { invoke } from "@/lib/contract-invoke";
-import { cancel, createStream, withdraw, withdrawAmount } from "@/lib/contract-operations";
+import { cancel, createStream, createStreams, topupStream, withdraw, withdrawAmount } from "@/lib/contract-operations";
 
 vi.mock("@/lib/contract-invoke", () => ({ invoke: vi.fn() }));
 vi.mock("@/lib/contract-network", () => ({ server: vi.fn(() => ({})) }));
@@ -111,5 +111,60 @@ describe("contract operations", () => {
       cliffTime: 1n,
     });
     expect(scValToNative(decodeBuiltOperation().args[3])).toBe(hugest);
+  });
+
+  it("calls create_stream_with_reference when reference is provided", async () => {
+    await createStream({
+      sender: SENDER,
+      recipient: RECIPIENT,
+      token: TOKEN,
+      totalAmount: 100n,
+      startTime: 1n,
+      endTime: 2n,
+      cliffTime: 1n,
+      reference: "INV-2026-001",
+    });
+    const { method, args } = decodeBuiltOperation();
+    expect(method).toBe("create_stream_with_reference");
+    expect(scValToNative(args[7])).toBe("INV-2026-001");
+  });
+
+  it("builds topup_stream and rejects non-positive amounts", async () => {
+    await expect(topupStream(SENDER, 4n, 0n)).rejects.toThrow(/greater than zero/);
+
+    await topupStream(SENDER, 4n, 500n);
+    const { method, args } = decodeBuiltOperation();
+    expect(method).toBe("topup_stream");
+    expect(scvTypes(args)).toEqual(["scvU64", "scvI128"]);
+    expect(scValToNative(args[0])).toBe(4n);
+    expect(scValToNative(args[1])).toBe(500n);
+  });
+});
+
+describe("createStreams", () => {
+  beforeEach(() => {
+    vi.mocked(invoke).mockReset().mockResolvedValue("tx-hash");
+  });
+
+  it("builds create_streams with the sender, token and a vector of entry maps", async () => {
+    await createStreams({
+      sender: SENDER,
+      token: TOKEN,
+      entries: [
+        { recipient: RECIPIENT, totalAmount: 5n, startTime: 10n, endTime: 20n, cliffTime: 15n },
+      ],
+    });
+
+    const { method, args } = decodeBuiltOperation();
+    expect(method).toBe("create_streams");
+    expect(scvTypes(args)).toEqual(["scvAddress", "scvAddress", "scvVec"]);
+    const [entry] = scValToNative(args[2]) as Array<Record<string, unknown>>;
+    expect(entry).toEqual({
+      cliff_time: 15n,
+      end_time: 20n,
+      recipient: RECIPIENT,
+      start_time: 10n,
+      total_amount: 5n,
+    });
   });
 });

@@ -2,7 +2,7 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useWallet } from "@/components/wallet-provider";
 import { useStreamPage } from "@/hooks/use-stream-page";
@@ -57,6 +57,10 @@ vi.mock("@/components/stream-status-legend", () => ({
     <div data-testid="stream-status-legend">Legend</div>
   ),
 }));
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 function mockDisconnected() {
   vi.mocked(useWallet).mockReturnValue({
@@ -453,13 +457,15 @@ describe("Dashboard Page", () => {
       const exportOutgoingBtn = screen.getByRole("button", {
         name: "Export loaded outgoing streams as CSV",
       });
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-22T10:00:00Z"));
       fireEvent.click(exportOutgoingBtn);
 
       // 4. Verify downloadCsv was called with exact visible rows in sorted order
       expect(downloadCsv).toHaveBeenCalledTimes(1);
       const [filename, exportedCsv] = vi.mocked(downloadCsv).mock.calls[0];
 
-      expect(filename).toBe("tricklepay-outgoing-streams.csv");
+      expect(filename).toBe("tricklepay-outgoing-streams-2026-11-22.csv");
 
       const expectedCsv = streamsToCsv([stream3, stream1]);
       expect(exportedCsv).toBe(expectedCsv);
@@ -545,11 +551,13 @@ describe("Dashboard Page", () => {
       const exportIncomingBtn = screen.getByRole("button", {
         name: "Export loaded incoming streams as CSV",
       });
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-22T10:00:00Z"));
       fireEvent.click(exportIncomingBtn);
 
       expect(downloadCsv).toHaveBeenCalledTimes(1);
       expect(downloadCsv).toHaveBeenCalledWith(
-        "tricklepay-incoming-streams.csv",
+        "tricklepay-incoming-streams-2026-11-22.csv",
         streamsToCsv([stream]),
       );
     });

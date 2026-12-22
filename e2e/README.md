@@ -55,6 +55,19 @@ desktop and mobile widths. See [the visual regression guide](../docs/visual-regr
 for the recorded Windows/Chromium baseline environment, exact run and update
 commands, snapshot locations, and diff review guidance.
 
+## Other browsers
+
+Only Chromium runs by default, because CI installs only that browser. To run the
+same specs in Firefox and WebKit locally:
+
+```bash
+npx playwright install firefox webkit
+E2E_BROWSERS=all npm run test:e2e
+```
+
+`visual-smoke.spec.ts` is skipped in those projects: its snapshots are recorded
+in Chromium only.
+
 ## Notes for anyone extending these
 
 - Both `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_RPC_URL` point at hosts that are

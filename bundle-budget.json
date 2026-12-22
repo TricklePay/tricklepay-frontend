@@ -1,18 +1,18 @@
 {
   "measure": "gzip-level-9-bytes",
-  "note": "First-load JS budget per route (unique .js chunks in .next/app-build-manifest.json compressed with gzip level 9). Baseline not yet measured because build was not run; run `npm run build && npm run budget` and set limitBytes to ~10% above measured actualBytes.",
+  "note": "First-load JS budget per route (unique .js chunks in .next/app-build-manifest.json compressed with gzip level 9). Baselines are the First Load JS values printed by the CI production build of commit d70ef0a (2026-11-26), rounded to 1 kB; limitBytes is about 10% above them. To refresh, run `npm run build && npm run budget`.",
   "routes": [
     {
       "route": "/",
       "manifestKey": "/page",
-      "baselineBytes": null,
-      "limitBytes": 512000
+      "baselineBytes": 218000,
+      "limitBytes": 240000
     },
     {
       "route": "/create",
       "manifestKey": "/create/page",
-      "baselineBytes": null,
-      "limitBytes": 512000
+      "baselineBytes": 207000,
+      "limitBytes": 228000
     }
   ]
 }
