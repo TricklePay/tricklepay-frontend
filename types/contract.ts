@@ -11,6 +11,7 @@ export interface CreateStreamParams {
   startTime: bigint;
   endTime: bigint;
   cliffTime: bigint;
+  reference?: string;
 }
 
 /** One stream of a `create_streams` batch; the sender and token are shared by the batch. */

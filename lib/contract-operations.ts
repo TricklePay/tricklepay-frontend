@@ -13,6 +13,23 @@ import type { CreateStreamParams, CreateStreamsParams, TxStage } from "@/types/c
 // Builds the create_stream contract call. Shared by the real invocation and
 // the fee estimate so both simulate exactly the same operation.
 function createStreamOperation(contract: Contract, params: CreateStreamParams): xdr.Operation {
+  const ref = params.reference?.trim() ?? "";
+  if (ref.length > 0) {
+    if (new TextEncoder().encode(ref).length > 64) {
+      throw new Error("Reference must be 64 bytes or fewer.");
+    }
+    return contract.call(
+      "create_stream_with_reference",
+      new Address(params.sender).toScVal(),
+      new Address(params.recipient).toScVal(),
+      new Address(params.token).toScVal(),
+      nativeToScVal(params.totalAmount, { type: "i128" }),
+      nativeToScVal(params.startTime, { type: "u64" }),
+      nativeToScVal(params.endTime, { type: "u64" }),
+      nativeToScVal(params.cliffTime, { type: "u64" }),
+      nativeToScVal(ref, { type: "string" }),
+    );
+  }
   return contract.call(
     "create_stream",
     new Address(params.sender).toScVal(),
@@ -197,4 +214,41 @@ export async function cancel(
     (contract) => contract.call("cancel", nativeToScVal(streamId, { type: "u64" })),
     onStageChange,
   );
+}
+
+function topupOperation(contract: Contract, streamId: bigint, amount: bigint): xdr.Operation {
+  return contract.call(
+    "topup_stream",
+    nativeToScVal(streamId, { type: "u64" }),
+    nativeToScVal(amount, { type: "i128" }),
+  );
+}
+
+/**
+ * Adds tokens to an active stream via `topup_stream(id, amount)`.
+ */
+export async function topupStream(
+  caller: string,
+  streamId: bigint,
+  amount: bigint,
+  onStageChange?: (stage: TxStage) => void,
+): Promise<string> {
+  if (amount <= 0n) {
+    throw new Error("Top-up amount must be greater than zero.");
+  }
+  return invoke(caller, (contract) => topupOperation(contract, streamId, amount), onStageChange);
+}
+
+/**
+ * Best-effort network fee estimate for `topup_stream`, in stroops.
+ */
+export async function estimateTopupFee(
+  caller: string,
+  streamId: bigint,
+  amount: bigint,
+): Promise<bigint> {
+  const prepared = await buildAndPrepareTransaction(server(), caller, (contract) =>
+    topupOperation(contract, streamId, amount),
+  );
+  return BigInt(prepared.fee);
 }
