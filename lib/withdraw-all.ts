@@ -31,3 +31,23 @@ export function withdrawableTotals(streams: StreamView[]): string[] {
   }
   return [...totals.entries()].map(([token, amount]) => formatTokenAmount(amount.toString(), token));
 }
+
+/** Most streams one `withdraw_many` transaction pays out. */
+export const MAX_WITHDRAW_BATCH = 20;
+
+/** Splits the queue into batches of at most `size` streams, keeping their order. */
+export function withdrawBatches(streams: StreamView[], size = MAX_WITHDRAW_BATCH): StreamView[][] {
+  const batches: StreamView[][] = [];
+  for (let start = 0; start < streams.length; start += size) {
+    batches.push(streams.slice(start, start + size));
+  }
+  return batches;
+}
+
+/**
+ * The amount paid to each stream of a batch, in request order, from the amounts
+ * `withdraw_many` returned. A stream without a returned amount gets null.
+ */
+export function batchPayouts(batch: StreamView[], amounts: bigint[]): Array<string | null> {
+  return batch.map((_, index) => (amounts[index] === undefined ? null : amounts[index].toString()));
+}

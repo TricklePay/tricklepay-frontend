@@ -48,6 +48,9 @@ export interface StreamView {
   
   /** Cliff time (earliest withdrawal time), Unix seconds as a string */
   cliffTime: string;
+
+  /** Ledger time the stream was created, Unix seconds as a string. Null or absent on older rows. */
+  chainCreatedAt?: string | null;
   
   /** Whether the stream has been cancelled */
   cancelled: boolean;
