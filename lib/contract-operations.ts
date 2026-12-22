@@ -2,8 +2,8 @@
 // withdraw_amount, cancel). Each funnels through invoke(); this module only
 // maps application params to contract calls.
 
-import { Address, nativeToScVal } from "@stellar/stellar-sdk";
-import type { Contract, xdr } from "@stellar/stellar-sdk";
+import { Address, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import type { Contract } from "@stellar/stellar-sdk";
 
 import { invoke } from "@/lib/contract-invoke";
 import { server } from "@/lib/contract-network";
@@ -80,6 +80,34 @@ export async function withdrawAmount(
       ),
     onStageChange,
   );
+}
+
+/**
+ * Pays out several streams in one transaction. Maps to the contract's
+ * `withdraw_many(ids)` entry point, which accepts at most 20 ids and returns
+ * the amount paid for each, in request order. Resolves with the transaction
+ * hash and those amounts (empty when the result cannot be read back).
+ */
+export async function withdrawMany(
+  caller: string,
+  streamIds: bigint[],
+  onStageChange?: (stage: TxStage) => void,
+): Promise<{ hash: string; amounts: bigint[] }> {
+  const hash = await invoke(
+    caller,
+    (contract) =>
+      contract.call(
+        "withdraw_many",
+        xdr.ScVal.scvVec(streamIds.map((id) => nativeToScVal(id, { type: "u64" }))),
+      ),
+    onStageChange,
+  );
+  const result = await server().getTransaction(hash);
+  const amounts =
+    result.status === rpc.Api.GetTransactionStatus.SUCCESS && result.returnValue
+      ? (scValToNative(result.returnValue) as Array<bigint | number | string>).map((a) => BigInt(a))
+      : [];
+  return { hash, amounts };
 }
 
 /**
