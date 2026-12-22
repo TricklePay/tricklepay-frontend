@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { JSX } from "react";
 
 import { AddressWithLabel } from "@/components/address-label";
+import { SelfStreamBadge } from "@/components/self-stream-badge";
 import { StreamStatusBadge } from "@/components/stream-status-badge";
 import { useTokenDecimals } from "@/hooks/use-token-decimals";
 import { useTokensMetadata } from "@/hooks/use-token-metadata";
@@ -98,7 +99,10 @@ export function StreamTable({
                 </Link>
               </td>
               <td className="px-4 py-3">
-                <StreamStatusBadge status={stream.status} />
+                <span className="inline-flex items-center gap-2">
+                  <StreamStatusBadge status={stream.status} />
+                  <SelfStreamBadge stream={stream} />
+                </span>
               </td>
               <td className="px-4 py-3 font-mono text-xs text-neutral-300 truncate max-w-[100px]">
                 <AddressWithLabel address={stream.sender} />

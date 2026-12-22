@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type JSX, Suspense, useCallback, useEffect, useState } from "react";
+import { type JSX, Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { BrowserSupportNote } from "@/components/browser-support-note";
 import { CopyButton } from "@/components/copy-button";
@@ -15,6 +15,7 @@ import { useWallet } from "@/components/wallet-provider";
 import { WithdrawAll } from "@/components/withdraw-all";
 import { WithdrawalTimeline } from "@/components/withdrawal-timeline";
 import { useAccountSummary } from "@/hooks/use-account-summary";
+import { useFocusSearchShortcut } from "@/hooks/use-focus-search-shortcut";
 import { useNow } from "@/hooks/use-now";
 import { useStreamPage, type StreamPage } from "@/hooks/use-stream-page";
 import { useTokenDecimals } from "@/hooks/use-token-decimals";
@@ -337,6 +338,8 @@ function Dashboard() {
   // asking the backend for a different one. Local state, not the URL — it
   // doesn't need to survive navigation the way the status filter does.
   const [addressQuery, setAddressQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  useFocusSearchShortcut(searchInputRef);
   const [debouncedQuery, setDebouncedQuery] = useState("");
 
   useEffect(() => {
@@ -412,6 +415,7 @@ function Dashboard() {
         <label className="flex-1">
           <span className="sr-only">Search by stream ID, token, or address</span>
           <input
+            ref={searchInputRef}
             type="search"
             value={addressQuery}
             onChange={(e) => setAddressQuery(e.target.value)}
