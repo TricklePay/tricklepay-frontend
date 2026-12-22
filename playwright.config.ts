@@ -13,11 +13,13 @@ const env = {
 
 export default defineConfig({
   testDir: "./e2e",
+  snapshotPathTemplate:
+    "{snapshotDir}/{testFilePath}-snapshots/{arg}-{projectName}-linux{ext}",
   fullyParallel: true,
-  forbidOnLy: !!process.env.CI,
+  forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
-  reporter: process.env.CI ? "line" : "list",
+  reporter: process.env.CI ? [["line"], ["html", { open: "never" }]] : "list",
   // The dev server compiles routes on demand, so a worker that is first to a
   // route waits on that build. With several workers navigating at once, that
   // plus a sign -> submit -> confirm round trip overruns the 5s default and
@@ -27,7 +29,26 @@ export default defineConfig({
     baseURL: "http://localhost:3100",
     trace: "on-first-retry",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // CI only installs Chromium, so Firefox and WebKit are opt in:
+  // E2E_BROWSERS=all npm run test:e2e (after `npx playwright install firefox webkit`).
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    ...(process.env.E2E_BROWSERS === "all"
+      ? [
+          {
+            name: "firefox",
+            use: { ...devices["Desktop Firefox"] },
+            // The visual baselines are recorded in Chromium only.
+            testIgnore: /visual-smoke\.spec\.ts/,
+          },
+          {
+            name: "webkit",
+            use: { ...devices["Desktop Safari"] },
+            testIgnore: /visual-smoke\.spec\.ts/,
+          },
+        ]
+      : []),
+  ],
   webServer: {
     command: "npm run dev -- --port 3100",
     url: "http://localhost:3100",

@@ -1,11 +1,12 @@
-import { StrKey } from "@stellar/stellar-sdk";
+import { parseDecimalAmount } from "@/lib/amount-parser";
+import { isValidContract, isValidEd25519PublicKey } from "@/lib/strkey";
 
 /**
  * A Stellar address is valid if it is a public key (G...) or a contract (C...).
  */
 export function isValidStellarAddress(value: string): boolean {
   if (!value) return false;
-  return StrKey.isValidEd25519PublicKey(value) || StrKey.isValidContract(value);
+  return isValidEd25519PublicKey(value) || isValidContract(value);
 }
 
 /**
@@ -13,7 +14,7 @@ export function isValidStellarAddress(value: string): boolean {
  */
 export function isValidContractAddress(value: string): boolean {
   if (!value) return false;
-  return StrKey.isValidContract(value);
+  return isValidContract(value);
 }
 
 /**
@@ -38,32 +39,18 @@ export const MAX_AMOUNT_BASE_UNITS = 9_223_372_036_854_775_807n;
 export const MAX_HUMAN_AMOUNT = "922337203685.4775807";
 
 /**
- * Parses a human decimal amount into 7-decimal base units (bigint).
+ * Parses a human decimal amount into base units (bigint) using the specified decimals
+ * (defaulting to 7, the Stellar standard).
  * Rejects non-positive numbers, scientific notation, negative numbers,
- * multiple decimal points, and amounts with more than 7 decimal places.
+ * multiple decimal points, and amounts with more than `decimals` decimal places.
  */
-export function parseAmount(human: string): bigint {
-  const trimmed = human.trim();
-
-  if (!trimmed) {
-    throw new Error("Amount is required.");
-  }
-
-  // Reject scientific notation, negatives, multiple dots, and anything else
-  // that isn't a plain non-negative decimal.
-  if (!/^\d+(\.\d+)?$/.test(trimmed)) {
-    throw new Error("Amount must be a positive number (e.g. 100 or 1.5).");
-  }
-
-  const [whole, frac = ""] = trimmed.split(".");
-
-  // Reject more than 7 decimal places explicitly rather than silently truncating.
-  if (frac.length > 7) {
-    throw new Error("Amount cannot have more than 7 decimal places.");
-  }
-
-  const fracPadded = frac.padEnd(7, "0");
-  const result = BigInt(whole) * 10_000_000n + BigInt(fracPadded);
+export function parseAmount(human: string, decimals: number = 7): bigint {
+  const result = parseDecimalAmount(human, decimals, {
+    required: "Amount is required.",
+    negative: "Amount must be a positive number (e.g. 100 or 1.5).",
+    invalid: "Amount must be a positive number (e.g. 100 or 1.5).",
+    precision: (places) => `Amount cannot have more than ${places} decimal places.`,
+  });
 
   if (result <= 0n) {
     throw new Error("Amount must be greater than zero.");
@@ -71,7 +58,7 @@ export function parseAmount(human: string): bigint {
 
   // Catches anything above i64::MAX here, before the wallet prompt, so the
   // user never signs an amount the contract would revert with AmountTooLarge (#402).
-  if (result > MAX_AMOUNT_BASE_UNITS) {
+  if (decimals === 7 && result > MAX_AMOUNT_BASE_UNITS) {
     throw new Error(`Amount cannot exceed ${MAX_HUMAN_AMOUNT}.`);
   }
 
@@ -119,4 +106,23 @@ export function validateStreamDates(
   }
 
   return result;
+}
+
+/** Stream IDs are unsigned decimal integers represented as strings. */
+export function isValidStreamId(id: string): boolean {
+  return /^[0-9]+$/.test(id);
+}
+
+// Stream ids are u64 values on the contract.
+const MAX_STREAM_ID = 18446744073709551615n;
+
+/** True for a decimal stream id that also fits in a u64. */
+export function isStreamIdInRange(id: string): boolean {
+  return isValidStreamId(id) && BigInt(id) <= MAX_STREAM_ID;
+}
+
+/** Where "go to stream" should send the user: the stream, or the not-found page for a bad id. */
+export function streamHrefForInput(input: string): string {
+  const id = input.trim();
+  return isStreamIdInRange(id) ? `/streams/${id}` : "/streams/invalid";
 }

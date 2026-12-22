@@ -58,6 +58,21 @@ export function nowAsDatetimeLocal(now: Date = new Date()): string {
 }
 
 /**
+ * Whether a `datetime-local` start value names an instant already in the
+ * past. The contract accepts a past start as long as end is still in the
+ * future, and the elapsed portion vests — and becomes withdrawable —
+ * immediately once the stream is created. Worth flagging to the sender, but
+ * not an error: an empty or unparseable value is not "in the past", it is
+ * just not a start yet.
+ */
+export function isStartInPast(start: string, now: Date = new Date()): boolean {
+  if (!start) return false;
+  const date = new Date(start);
+  if (Number.isNaN(date.getTime())) return false;
+  return date.getTime() < now.getTime();
+}
+
+/**
  * Adds a duration to a `datetime-local` start value and returns the resulting
  * `datetime-local` string, or `null` if `start` or `amount` don't parse (an
  * incomplete form, not a user-facing error — `durationFieldError` covers
@@ -105,8 +120,14 @@ export function addDurationToLocal(
  * Used when the user edits `end` directly so the displayed duration updates and
  * stays in sync with `end`.
  *
- * Checks for exact year, month, or week matches first (honoring `preferredUnit`
- * when it matches the span), and falls back to whole days.
+ * The largest unit that represents the span exactly always wins: an exact
+ * number of years, then months, then weeks, falling back to whole days.
+ * `preferredUnit` (the unit shown before the edit) is only a tie-breaker
+ * between representations of the same span that are equally exact — today
+ * that is days vs. weeks, so a span of 14 days stays "14 days" when the
+ * previous unit was days and reads "2 weeks" otherwise. It never hides an
+ * exact larger unit: going from 30 days to an end exactly one year later
+ * shows "1 year", not "365 days".
  *
  * Returns `null` if either date does not parse, or if `end <= start`.
  */
@@ -126,37 +147,6 @@ export function deriveDuration(
   const diffMs = endDate.getTime() - startDate.getTime();
   if (diffMs <= 0) return null;
 
-  // Check if preferredUnit matches exactly
-  if (preferredUnit && isDurationUnit(preferredUnit)) {
-    if (preferredUnit === "years") {
-      const y = endDate.getFullYear() - startDate.getFullYear();
-      if (y > 0 && addDurationToLocal(start, String(y), "years") === end) {
-        return { amount: String(y), unit: "years" };
-      }
-    } else if (preferredUnit === "months") {
-      const m =
-        (endDate.getFullYear() - startDate.getFullYear()) * 12 +
-        (endDate.getMonth() - startDate.getMonth());
-      if (m > 0 && addDurationToLocal(start, String(m), "months") === end) {
-        return { amount: String(m), unit: "months" };
-      }
-    } else if (preferredUnit === "weeks") {
-      const diffDays = Math.round(diffMs / (24 * 60 * 60 * 1000));
-      if (
-        diffDays > 0 &&
-        diffDays % 7 === 0 &&
-        addDurationToLocal(start, String(diffDays / 7), "weeks") === end
-      ) {
-        return { amount: String(diffDays / 7), unit: "weeks" };
-      }
-    } else if (preferredUnit === "days") {
-      const diffDays = Math.round(diffMs / (24 * 60 * 60 * 1000));
-      if (diffDays > 0 && addDurationToLocal(start, String(diffDays), "days") === end) {
-        return { amount: String(diffDays), unit: "days" };
-      }
-    }
-  }
-
   // Exact years match?
   const y = endDate.getFullYear() - startDate.getFullYear();
   if (y > 0 && addDurationToLocal(start, String(y), "years") === end) {
@@ -171,8 +161,18 @@ export function deriveDuration(
     return { amount: String(m), unit: "months" };
   }
 
-  // Exact weeks match?
   const diffDays = Math.round(diffMs / (24 * 60 * 60 * 1000));
+
+  // Exact days match? Weeks are a fixed multiple of days, so a span that is
+  // an exact number of weeks is equally exact in days: that is the one tie
+  // the previous unit gets to break.
+  const exactDays =
+    diffDays > 0 && addDurationToLocal(start, String(diffDays), "days") === end;
+  if (exactDays && preferredUnit === "days") {
+    return { amount: String(diffDays), unit: "days" };
+  }
+
+  // Exact weeks match?
   if (
     diffDays > 0 &&
     diffDays % 7 === 0 &&
@@ -182,6 +182,54 @@ export function deriveDuration(
   }
 
   // Fallback to days
-  const days = Math.max(1, Math.round(diffMs / (24 * 60 * 60 * 1000)));
+  const days = Math.max(1, diffDays);
   return { amount: String(days), unit: "days" };
+}
+
+const DURATION_UNIT_SINGULAR: Record<DurationUnit, string> = {
+  days: "day",
+  weeks: "week",
+  months: "month",
+  years: "year",
+};
+
+function namedDuration(amount: string, unit: DurationUnit): string {
+  const label = DURATION_UNIT_SINGULAR[unit];
+  return `${amount} ${label}${amount === "1" ? "" : "s"}`;
+}
+
+const LONG_DURATION_YEARS = 10;
+
+/**
+ * Warns when `end` is more than LONG_DURATION_YEARS calendar years after
+ * `start` — most often a mistyped year (2062 for 2026) that locks funds for
+ * decades with no way out: the contract has no pause, and cancelling returns
+ * the unvested part rather than letting it keep streaming on a corrected
+ * date. Not an error — a stream genuinely can run that long — so this only
+ * ever informs, never blocks.
+ *
+ * Calendar years (`setFullYear`), not a fixed day count, so a leap year
+ * doesn't shift the threshold by a day. Returns null when start or end is
+ * missing, unparseable, or end is not after start — the same conditions
+ * `endFieldError` already covers, so this never doubles as a validator.
+ */
+export function longDurationWarning(start: string, end: string): string | null {
+  if (!start || !end) return null;
+
+  const startDate = new Date(start);
+  const endDate = new Date(end);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return null;
+  if (endDate.getTime() <= startDate.getTime()) return null;
+
+  const threshold = new Date(startDate);
+  threshold.setFullYear(threshold.getFullYear() + LONG_DURATION_YEARS);
+  if (endDate.getTime() <= threshold.getTime()) return null;
+
+  const duration = deriveDuration(start, end);
+  if (!duration) return null;
+
+  return (
+    `This stream will run for ${namedDuration(duration.amount, duration.unit)} — ` +
+    "more than ten years. Double-check the end date."
+  );
 }

@@ -250,7 +250,7 @@ Check `node --version`. Node 18 and older cannot build this project.
 | `npm start` | Serves the production build. |
 | `npm run lint` | ESLint. |
 | `npm run typecheck` | `tsc --noEmit`. |
-| `npm run test` | Vitest unit suite (`lib/`, `components/`), one pass. |
+| `npm run test` | Vitest unit suite (`lib/`, `components/`, `hooks/`, `app/`, `scripts/`, `middleware.ts`), one pass. |
 | `npm run test:watch` | Vitest in watch mode. |
 | `npm run test:e2e` | Playwright end-to-end suite. Run `npx playwright install chromium` once first; it starts its own dev server on port 3100 and stubs all network traffic, so no backend or wallet is needed. |
 

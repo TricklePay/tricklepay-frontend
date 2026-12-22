@@ -1,8 +1,12 @@
 import Link from "next/link";
 import type { JSX } from "react";
 
+import { AddressWithLabel } from "@/components/address-label";
+import { SelfStreamBadge } from "@/components/self-stream-badge";
 import { StreamStatusBadge } from "@/components/stream-status-badge";
-import { formatTokenAmount, truncateAddress } from "@/lib/format";
+import { useTokenDecimals } from "@/hooks/use-token-decimals";
+import { useTokensMetadata } from "@/hooks/use-token-metadata";
+import { formatTokenAmount } from "@/lib/format";
 import { formatRemaining } from "@/lib/schedule";
 import { markNavigatingToStream } from "@/lib/scroll";
 import type { StreamView } from "@/types/stream";
@@ -10,14 +14,20 @@ import type { StreamView } from "@/types/stream";
 export function StreamTable({
   streams,
   emptyMessage = "No streams yet.",
+  caption = "Streams",
 }: {
   streams: StreamView[];
   emptyMessage?: string;
+  /** Accessible name of the table, read by screen readers (for example "Incoming streams"). */
+  caption?: string;
 }): JSX.Element {
+  useTokenDecimals(streams.map((stream) => stream.token));
+  useTokensMetadata(streams.map((s) => s.token));
   return (
     /* Horizontal scroll on narrow viewports so columns never get crushed */
     <div className="overflow-x-auto rounded-lg border border-neutral-800">
       <table className="w-full min-w-[640px] border-collapse text-sm">
+        <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="border-b border-neutral-800 bg-neutral-900/60 text-left">
             <th
@@ -93,18 +103,27 @@ export function StreamTable({
                 </Link>
               </td>
               <td className="px-4 py-3">
-                <StreamStatusBadge status={stream.status} />
+                <span className="inline-flex items-center gap-2">
+                  <StreamStatusBadge status={stream.status} />
+                  <SelfStreamBadge stream={stream} />
+                </span>
               </td>
               <td className="px-4 py-3 font-mono text-xs text-neutral-300 truncate max-w-[100px]">
-                {truncateAddress(stream.sender)}
+                <AddressWithLabel address={stream.sender} />
               </td>
               <td className="px-4 py-3 font-mono text-xs text-neutral-300 truncate max-w-[100px]">
-                {truncateAddress(stream.recipient)}
+                <AddressWithLabel address={stream.recipient} />
               </td>
-              <td className="px-4 py-3 text-right tabular-nums text-neutral-100">
+              <td
+                className="px-4 py-3 text-right tabular-nums text-neutral-100"
+                title={stream.token}
+              >
                 {formatTokenAmount(stream.withdrawable, stream.token)}
               </td>
-              <td className="px-4 py-3 text-right tabular-nums text-neutral-400">
+              <td
+                className="px-4 py-3 text-right tabular-nums text-neutral-400"
+                title={stream.token}
+              >
                 {formatTokenAmount(stream.totalAmount, stream.token)}
               </td>
               <td className="px-4 py-3 text-xs text-neutral-500">

@@ -2,11 +2,11 @@
 
 import type { JSX } from "react";
 
+import { AccountNotFoundAlert } from "@/components/account-not-found-alert";
 import { CreateStreamFields } from "@/components/create-stream-fields";
 import { StreamReview } from "@/components/stream-review";
 import { TimeoutRecoveryAlert } from "@/components/timeout-recovery-alert";
 import { TransactionProgress } from "@/components/transaction-progress";
-import { AccountNotFoundAlert } from "@/components/account-not-found-alert";
 import { useCreateStreamForm } from "@/hooks/use-create-stream-form";
 import { config } from "@/lib/config";
 import { ACCOUNT_NOT_FOUND_MESSAGE } from "@/lib/contract-messages";
@@ -55,6 +55,7 @@ export function CreateForm(): JSX.Element {
           params={form.prepared}
           feeEstimate={form.feeEstimate}
           balanceCheck={form.balanceCheck}
+          decimals={form.tokenDecimals}
           submitting={form.submitting}
           onBack={form.backToEdit}
           onConfirm={() => void form.handleConfirm()}
@@ -73,6 +74,9 @@ export function CreateForm(): JSX.Element {
       onApplyPreset={form.applyPreset}
       rememberedToken={form.rememberedToken}
       onClearRememberedToken={form.clearRememberedToken}
+      walletAddress={form.sender}
+      tokenDecimals={form.tokenDecimals}
+      decimalsNotice={form.decimalsNotice}
       previewRate={form.previewRate}
       previewDuration={form.previewDuration}
       feedback={feedback}
@@ -82,3 +86,4 @@ export function CreateForm(): JSX.Element {
     />
   );
 }
+

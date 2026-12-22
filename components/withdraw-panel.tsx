@@ -1,6 +1,8 @@
 import type { JSX } from "react";
 
+import { BUTTON_BASE } from "@/lib/button-classes";
 import { formatMaxWithdrawHint, formatTokenAmount } from "@/lib/format";
+import { withdrawReviewText } from "@/lib/withdraw-destination";
 
 /**
  * The recipient's withdrawal controls: amount field with a Max shortcut, the
@@ -12,6 +14,8 @@ export function WithdrawPanel({
   token,
   amountInput,
   amountError,
+  destinationInput = "",
+  destinationError = null,
   blockedReason,
   busy,
   withdrawing,
@@ -19,11 +23,15 @@ export function WithdrawPanel({
   onAmountBlur,
   onSetMax,
   onWithdraw,
+  onDestinationChange,
 }: {
   withdrawable: bigint;
   token: string;
   amountInput: string;
   amountError: string | null;
+  /** Optional address to pay out to instead of the connected wallet. */
+  destinationInput?: string;
+  destinationError?: string | null;
   /** Why nothing can be withdrawn right now, or null when something can. */
   blockedReason: string | null;
   busy: boolean;
@@ -32,6 +40,7 @@ export function WithdrawPanel({
   onAmountBlur: () => void;
   onSetMax: () => void;
   onWithdraw: () => void;
+  onDestinationChange?: (value: string) => void;
 }): JSX.Element {
   const nothingToWithdraw = blockedReason !== null;
 
@@ -66,7 +75,7 @@ export function WithdrawPanel({
           type="button"
           onClick={onSetMax}
           disabled={busy || nothingToWithdraw}
-          className="rounded border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm font-medium text-neutral-200 hover:bg-neutral-700 disabled:opacity-50"
+          className={`${BUTTON_BASE} rounded border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm font-medium text-neutral-200 hover:bg-neutral-700 disabled:opacity-50`}
           aria-label="Set maximum withdraw amount"
         >
           Max
@@ -74,13 +83,45 @@ export function WithdrawPanel({
         <button
           type="button"
           onClick={onWithdraw}
-          disabled={busy || nothingToWithdraw || !!amountError}
+          disabled={busy || nothingToWithdraw || !!amountError || !!destinationError}
           aria-describedby={nothingToWithdraw ? "withdraw-blocked-reason" : undefined}
-          className="rounded bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-900 disabled:opacity-50"
+          className={`${BUTTON_BASE} rounded bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-900 disabled:opacity-50`}
         >
           {withdrawing ? "Withdrawing..." : "Withdraw"}
         </button>
       </div>
+      {onDestinationChange && !nothingToWithdraw && (
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-neutral-400">
+            Destination <span className="text-neutral-500">(optional, defaults to your wallet)</span>
+          </span>
+          <input
+            type="text"
+            value={destinationInput}
+            onChange={(e) => onDestinationChange(e.target.value)}
+            disabled={busy}
+            placeholder="G... or C..."
+            className={`w-full max-w-md rounded border bg-neutral-900 px-3 py-2 font-mono text-sm disabled:opacity-50 ${
+              destinationError
+                ? "border-red-500 focus:border-red-400"
+                : "border-neutral-700 focus:border-neutral-500"
+            }`}
+            aria-label="Withdrawal destination"
+            aria-invalid={!!destinationError}
+            aria-describedby={destinationError ? "withdraw-destination-error" : undefined}
+          />
+        </label>
+      )}
+      {destinationError && (
+        <p id="withdraw-destination-error" className="text-sm text-red-400">
+          {destinationError}
+        </p>
+      )}
+      {destinationInput.trim() && !destinationError && !nothingToWithdraw && (
+        <p id="withdraw-review" className="text-xs text-neutral-300">
+          {withdrawReviewText(amountInput.trim() || "the amount", destinationInput)}
+        </p>
+      )}
       {!nothingToWithdraw && (
         <p id="withdraw-max-hint" className="text-xs text-neutral-400">
           {formatMaxWithdrawHint(withdrawable.toString(), token)}{" "}

@@ -1,0 +1,22 @@
+name: Dependency review
+
+on:
+  pull_request:
+
+# pull-requests: write is needed for the summary comment. Pull requests from forks
+# get a read-only token, so for those the summary is only shown on the run page.
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  dependency-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: always

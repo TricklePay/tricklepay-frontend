@@ -2,24 +2,12 @@
 // to start from now while preserving the duration and cliff offset.
 // Pure, so it can be tested without React.
 
-import { nowAsDatetimeLocal, addDurationToLocal } from "@/lib/duration";
-import { formatAmount } from "@/lib/format";
 import { EMPTY_FORM_DRAFT } from "@/lib/create-form-draft";
+import { nowAsDatetimeLocal } from "@/lib/duration";
+import { formatAmount } from "@/lib/format";
+import { getCachedTokenDecimals } from "@/lib/token-decimals";
 import type { FormDraft } from "@/types/form";
 import type { StreamView } from "@/types/stream";
-
-/**
- * Formats a Unix-second bigint as a `datetime-local` input string
- * ("YYYY-MM-DDTHH:mm") in local wall-clock time.
- */
-function unixToDatetimeLocal(unixSeconds: bigint): string {
-  const date = new Date(Number(unixSeconds) * 1000);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return (
-    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
-    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
-  );
-}
 
 /**
  * Builds a create-form draft pre-filled from an existing stream.
@@ -59,19 +47,40 @@ export function buildDuplicateDraft(stream: StreamView, now: Date = new Date()):
       `T${pad(cliffDate.getHours())}:${pad(cliffDate.getMinutes())}`;
   }
 
-  // Duration display in days (best-effort whole-day approximation for the shortcut field).
-  const durationDays = Math.round(Number(durationSeconds) / 86400);
-  const durationAmount = durationDays > 0 ? String(durationDays) : "";
+  // Pick the largest unit (days, hours, or minutes) that divides the duration
+  // exactly, so the shortcut field shows the exact value. If none divide evenly,
+  // leave the shortcut empty and let the end field hold the precise duration.
+  const durationSecondsNum = Number(durationSeconds);
+  let durationAmount = "";
+  let durationUnit: "days" | "hours" | "minutes" = "days";
+
+  if (durationSecondsNum % 86400 === 0) {
+    // Evenly divisible by days
+    durationAmount = String(durationSecondsNum / 86400);
+    durationUnit = "days";
+  } else if (durationSecondsNum % 3600 === 0) {
+    // Evenly divisible by hours
+    durationAmount = String(durationSecondsNum / 3600);
+    durationUnit = "hours";
+  } else if (durationSecondsNum % 60 === 0) {
+    // Evenly divisible by minutes
+    durationAmount = String(durationSecondsNum / 60);
+    durationUnit = "minutes";
+  }
+  // Otherwise, leave durationAmount empty; the end field holds the exact time.
+
+  // Format the amount with the token's decimals (default to 7 if unknown).
+  const decimals = getCachedTokenDecimals(stream.token) ?? 7;
 
   return {
     ...EMPTY_FORM_DRAFT,
     recipient: stream.recipient,
     token: stream.token,
-    amount: formatAmount(stream.totalAmount),
+    amount: formatAmount(stream.totalAmount, decimals),
     start,
     end,
     cliff,
     durationAmount,
-    durationUnit: "days",
+    durationUnit,
   };
 }

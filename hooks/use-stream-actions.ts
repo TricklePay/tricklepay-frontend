@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useAccrual } from "@/hooks/use-accrual";
 import { parseHumanAmount, withdrawalAmountError } from "@/lib/amount";
-import { cancel, withdraw, withdrawAmount, confirmTransaction, TransactionTimeoutError } from "@/lib/contract";
+import { cancel, withdraw, withdrawAmount, withdrawTo, confirmTransaction, TransactionTimeoutError } from "@/lib/contract";
 import {
   TX_CONFIRMATION_TIMED_OUT_AGAIN_MESSAGE,
   TX_CONFIRMATION_TIMED_OUT_SUBMITTED_MESSAGE,
@@ -12,16 +12,19 @@ import {
   TX_FAILED_CONFIRM_MESSAGE,
   TX_FAILED_WITHDRAW_MESSAGE,
 } from "@/lib/contract-messages";
+import { config } from "@/lib/config";
 import { formatAmount } from "@/lib/format";
+import { DEFAULT_TOKEN_DECIMALS, getCachedTokenDecimals } from "@/lib/token-decimals";
+import { withdrawDestinationError } from "@/lib/withdraw-destination";
 import type { TxStage } from "@/types/contract";
 import type { StreamView } from "@/types/stream";
 
-// Parses a human decimal amount (e.g. "12.5") into 7-decimal base units.
-// Returns null on invalid input; used only for the default-balance sync, where
-// user-facing errors come from lib/amount's validators instead.
-function parseAmount(human: string): bigint | null {
+// Parses a human decimal amount (e.g. "12.5") into base units for the given
+// token precision. Returns null on invalid input; used only for the
+// default-balance sync, where user-facing errors come from lib/amount's validators.
+function parseAmount(human: string, decimals: number): bigint | null {
   try {
-    return parseHumanAmount(human);
+    return parseHumanAmount(human, decimals);
   } catch {
     return null;
   }
@@ -38,7 +41,10 @@ export interface StreamActionsState {
   lastTxHash: string | null;
   amountInput: string;
   amountError: string | null;
+  destinationInput: string;
+  destinationError: string | null;
   confirmingCancel: boolean;
+  changeDestination: (value: string) => void;
   changeAmount: (value: string) => void;
   blurAmount: () => void;
   setMaxAmount: () => void;
@@ -65,27 +71,31 @@ export function useStreamActions(
   const [error, setError] = useState<string | null>(null);
   const [amountInput, setAmountInput] = useState("");
   const [amountError, setAmountError] = useState<string | null>(null);
+  const [destinationInput, setDestinationInput] = useState("");
+  const [destinationError, setDestinationError] = useState<string | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [lastTxHash, setLastTxHash] = useState<string | null>(null);
   const accrual = useAccrual(stream);
+  const decimals = getCachedTokenDecimals(stream.token) ?? DEFAULT_TOKEN_DECIMALS;
+  const previousAmountContextRef = useRef({ withdrawable: accrual.withdrawable, decimals });
 
   // Keep the amount input in sync with the live withdrawable balance so the
   // default is always "withdraw everything available" without the user having
   // to type anything. Only reset when the field is still showing the previous
   // default (i.e. has not been manually edited to something else).
   useEffect(() => {
-    const currentDefault = formatAmount(accrual.withdrawable.toString());
+    const currentDefault = formatAmount(accrual.withdrawable.toString(), decimals);
+    const previous = previousAmountContextRef.current;
     setAmountInput((prev) => {
       // If the field is empty or already shows a stale default, update it.
       // If the user has typed a custom value, leave it alone.
-      const prevParsed = parseAmount(prev);
+      const prevParsed = parseAmount(prev, previous.decimals);
       const prevWasDefault =
-        prev === "" ||
-        (prevParsed !== null &&
-          prevParsed === parseAmount(formatAmount(accrual.withdrawable.toString())));
+        prev === "" || (prevParsed !== null && prevParsed === previous.withdrawable);
       return prevWasDefault ? currentDefault : prev;
     });
-  }, [accrual.withdrawable]);
+    previousAmountContextRef.current = { withdrawable: accrual.withdrawable, decimals };
+  }, [accrual.withdrawable, decimals]);
 
   // Status alone is not enough: between start and cliff a stream is already
   // "streaming" while nothing has vested, and the contract rejects that
@@ -94,13 +104,13 @@ export function useStreamActions(
   const nothingToWithdraw = accrual.withdrawable === 0n;
 
   function validateAmount(): bigint | null {
-    const message = withdrawalAmountError(amountInput, accrual.withdrawable);
+    const message = withdrawalAmountError(amountInput, accrual.withdrawable, decimals);
     if (message !== null) {
       setAmountError(message);
       return null;
     }
     setAmountError(null);
-    return parseAmount(amountInput);
+    return parseAmount(amountInput, decimals);
   }
 
   // Live inline validation as the user types. Transient states — empty field
@@ -111,16 +121,23 @@ export function useStreamActions(
     setAmountError(
       !value.trim() || value.trim().endsWith(".")
         ? null
-        : withdrawalAmountError(value, accrual.withdrawable),
+        : withdrawalAmountError(value, accrual.withdrawable, decimals),
     );
   }
 
+  function changeDestination(value: string) {
+    setDestinationInput(value);
+    setDestinationError(withdrawDestinationError(value, config.contractId));
+  }
+
   function blurAmount() {
-    if (amountInput.trim()) setAmountError(withdrawalAmountError(amountInput, accrual.withdrawable));
+    if (amountInput.trim()) {
+      setAmountError(withdrawalAmountError(amountInput, accrual.withdrawable, decimals));
+    }
   }
 
   function setMaxAmount() {
-    setAmountInput(formatAmount(accrual.withdrawable.toString()));
+    setAmountInput(formatAmount(accrual.withdrawable.toString(), decimals));
     setAmountError(null);
   }
 
@@ -128,6 +145,10 @@ export function useStreamActions(
     if (busy !== null || !walletAddress) return;
     const amount = validateAmount();
     if (amount === null) return;
+    const destination = destinationInput.trim();
+    const destinationMessage = withdrawDestinationError(destination, config.contractId);
+    setDestinationError(destinationMessage);
+    if (destinationMessage !== null) return;
 
     setBusy("withdraw");
     setStage("preparing");
@@ -137,8 +158,10 @@ export function useStreamActions(
       const streamId = BigInt(stream.id);
       // Use the full-balance shortcut when the user hasn't changed the amount,
       // avoiding an unnecessary i128 argument on the common path.
-      const hash =
-        amount === accrual.withdrawable
+      // A destination always goes through withdraw_to, which takes an amount.
+      const hash = destination
+        ? await withdrawTo(walletAddress, streamId, destination, amount, (s) => setStage(s))
+        : amount === accrual.withdrawable
           ? await withdraw(walletAddress, streamId, (s) => setStage(s))
           : await withdrawAmount(walletAddress, streamId, amount, (s) => setStage(s));
       setLastTxHash(hash);
@@ -214,7 +237,10 @@ export function useStreamActions(
     lastTxHash,
     amountInput,
     amountError,
+    destinationInput,
+    destinationError,
     confirmingCancel,
+    changeDestination,
     changeAmount,
     blurAmount,
     setMaxAmount,

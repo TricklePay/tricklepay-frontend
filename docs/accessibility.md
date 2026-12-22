@@ -92,6 +92,7 @@ readers without moving focus.
 | Transaction success | `role="status"`, `aria-live="polite"` (explorer link has an `sr-only` "opens in a new tab") | `components/transaction-notice.tsx` |
 | Copy confirmation | nested `sr-only` `role="status"` / `aria-live="polite"` reading "Copied … to clipboard" | `components/copy-button.tsx` |
 | Live balance | `sr-only` polite status announcing the withdrawable balance on an interval, only while a stream is `streaming` | `components/stream-detail.tsx` |
+| Offline status | `role="status"`, `aria-live="polite"`, `aria-atomic="true"` always-mounted live region; renders a non-dismissible notice while offline and clears automatically when back online | `components/offline-banner.tsx` |
 | Errors that block the user | `role="alert"` (assertive) | field errors in `components/create-stream-fields.tsx`; form error in `components/create-form.tsx`; wallet errors and wrong-network warning in `components/wallet-button.tsx`; confirmation timeout in `components/timeout-recovery-alert.tsx` |
 | Destructive confirmation | `role="alertdialog"` labelled by its question | `components/cancel-stream-control.tsx` |
 
@@ -131,8 +132,7 @@ readers without moving focus.
   spinner dots, skeleton placeholders, status-badge glyph, legend dot and icon
   SVGs in the header, theme toggle, copy/share and refresh controls); `sr-only`
   text where meaning would otherwise be lost (the spinner label, "opens in a new
-  tab", the status legend's descriptions, and the dashboard's `<h1>Your
-  streams</h1>`). Icon-only controls carry an `aria-label`: navigation toggle,
+  tab", and the dashboard's `<h1>Your streams</h1>`). Icon-only controls carry an `aria-label`: navigation toggle,
   theme toggle, copy and share buttons, notice dismiss, refresh and clear
   filters, disconnect wallet (which includes the address).
 - **Rule:** an icon-only control must have an `aria-label`; a decorative icon
@@ -149,7 +149,7 @@ readers without moving focus.
   description in `lib/stream-status.ts`; `components/stream-status-badge.tsx`
   shows the icon (hidden from assistive tech) plus the status word;
   `components/stream-status-legend.tsx` pairs each colour with a text label and
-  an `sr-only` description. Dashboard filter chips expose state through
+  a visible description. Dashboard filter chips expose state through
   `aria-pressed` as well as styling. Field errors show text, not just a red
   border.
 - **Rule:** any new state that uses colour to mean something must also carry a
@@ -265,6 +265,41 @@ compute colours there. To track an existing violation instead of fixing it in
 the same change, pass its rule id as the second argument and link the issue
 next to it, so new violations of other rules still fail.
 
+```tsx
+// Tracks one existing violation, linked to its issue, while every other rule
+// still fails the test.
+expect(await axeViolations(container, ["label" /* #123 */])).toEqual([]);
+```
+
+The third argument, `enabledRules`, turns on experimental rules that
+axe-core disables by default.
+
+#### What jsdom covers and what needs the browser
+
+| Covered by axe in jsdom | Needs a real browser |
+| --- | --- |
+| Accessible names for buttons, links and inputs | Colour contrast (`color-contrast` is off, jsdom does not paint) |
+| Form label association and ARIA attribute validity | Focus order, focus visibility and focus traps |
+| Roles, required ARIA children and duplicate ids | Layout-dependent rules such as touch-target size and reflow |
+| Image alt text and document-level markup on what is rendered | What a screen reader announces and the live-region timing |
+
+Axe in jsdom only sees the component you render, not the whole page, so a
+landmark or heading problem that depends on the full page layout will not show
+up there.
+
+#### Page-level checks
+
+These run against the built app in a browser:
+
+- [`.github/lighthouse/check-lighthouse.mjs`](../.github/lighthouse/check-lighthouse.mjs)
+  checks the dashboard and create pages against accessibility score floors and a
+  list of required audits, including `color-contrast`, in the `lighthouse` job
+  of [`ci.yml`](../.github/workflows/ci.yml).
+- The Playwright specs in [`e2e/`](../e2e/README.md), for example
+  `visual-smoke.spec.ts`, which looks up landmarks by role.
+- The manual pass in the next section, for keyboard, screen reader and forced
+  colors.
+
 ### Manual pass for any pull request that changes UI
 
 Do this in a real browser; none of it is covered by automation.
@@ -293,8 +328,10 @@ when you do, move it into section 1 with its verification.
 - **Touch-target size.** Key interactive controls have been measured and enlarged
   to meet the 44×44px mobile touch target guideline (including `CopyButton`,
   filter pills, search clear, filter clear, table action links, refresh, retry,
-  theme toggle, and notice dismiss). Remaining controls outside primary workflows
-  aim for the 24×24px WCAG 2.5.8 minimum and are audited when touched.
+  theme toggle, notice dismiss, and withdraw/cancel stream controls in
+  `components/withdraw-panel.tsx` and `components/cancel-stream-control.tsx`).
+  Remaining controls outside primary workflows aim for the 24×24px WCAG 2.5.8
+  minimum and are audited when touched.
 - **Conformance and contrast.** No WCAG conformance is claimed and no audit has
   been done. The only contrast ratio documented (≥3:1) is the focus ring's, and
   it is asserted in comments, not measured by a tool. Text and status-colour

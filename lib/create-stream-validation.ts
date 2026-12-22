@@ -39,10 +39,10 @@ export function tokenFieldError(value: string): string | undefined {
     : undefined;
 }
 
-export function amountFieldError(value: string): string | undefined {
+export function amountFieldError(value: string, decimals: number = 7): string | undefined {
   if (!value) return undefined;
   try {
-    return parseAmount(value) <= 0n ? "Amount must be greater than zero." : undefined;
+    return parseAmount(value, decimals) <= 0n ? "Amount must be greater than zero." : undefined;
   } catch (err) {
     return err instanceof Error ? err.message : "Invalid amount.";
   }
@@ -66,6 +66,23 @@ export function endFieldError(start: string, end: string): string | undefined {
   return endUnix <= nowUnix ? "End must be in the future." : undefined;
 }
 
+/**
+ * Whether `recipient` names the connected wallet itself, compared
+ * case-insensitively. The contract allows a stream from an address to
+ * itself, so this is not a validation error — just something worth
+ * flagging, since it is almost always a mistake (the wrong field) and only
+ * occasionally intentional.
+ *
+ * Case-insensitive on purpose, unlike lib/stream-role.ts's isSameAddress: a
+ * value still being typed has not been validated as a real strkey yet, and
+ * a person pasting or half-remembering their own address does not reliably
+ * preserve its case.
+ */
+export function isSelfRecipient(recipient: string, walletAddress: string | null): boolean {
+  if (!recipient || !walletAddress) return false;
+  return recipient.trim().toLowerCase() === walletAddress.toLowerCase();
+}
+
 export function cliffFieldError(start: string, end: string, cliff: string): string | undefined {
   if (!start || !end || !cliff) return undefined;
   const c = toUnix(cliff);
@@ -78,13 +95,16 @@ export function cliffFieldError(start: string, end: string, cliff: string): stri
  * Validates every create-stream field for submission. Keeping this composition
  * here means the form has one source for both its live and submit-time rules.
  */
-export function validateCreateStreamForm(values: FormDraft): CreateStreamFieldErrors {
+export function validateCreateStreamForm(
+  values: FormDraft,
+  decimals: number = 7,
+): CreateStreamFieldErrors {
   const { recipient, token, amount, start, end, cliff } = values;
 
   return {
     recipient: requiredFieldError("recipient", recipient) ?? recipientFieldError(recipient),
     token: requiredFieldError("token", token) ?? tokenFieldError(token),
-    amount: requiredFieldError("amount", amount) ?? amountFieldError(amount),
+    amount: requiredFieldError("amount", amount) ?? amountFieldError(amount, decimals),
     start: requiredFieldError("start", start),
     end: requiredFieldError("end", end) ?? endFieldError(start, end),
     cliff: cliffFieldError(start, end, cliff),

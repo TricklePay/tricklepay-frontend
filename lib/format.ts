@@ -1,4 +1,12 @@
-const STROOP_DECIMALS = 7n;
+import { getCachedTokenDecimals } from "@/lib/token-decimals";
+import {
+  getCachedTokenMetadata,
+  KNOWN_TOKEN_METADATA,
+  type TokenMetadata,
+} from "@/lib/token-metadata";
+import { FAR_FUTURE_LABEL, isBeyondDateRange } from "@/lib/timezone";
+
+export type { TokenMetadata };
 
 // Characters kept from each end of a truncated address: enough to tell
 // addresses apart at a glance while fitting cards and table cells.
@@ -11,30 +19,25 @@ const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_DAY = 86400;
 
-export interface TokenMetadata {
-  name: string;
-  symbol: string;
-}
-
-const TOKEN_METADATA: Record<string, TokenMetadata> = {
-  // Known token contracts used in the app and its fixtures.
-  CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC: {
-    name: "USD Coin",
-    symbol: "USDC",
-  },
-};
-
 /**
  * Resolves token metadata by contract address.
  *
+ * Checks dynamically cached metadata first, falling back to the hard-coded
+ * table of known tokens.
+ *
  * @param tokenAddress - Stellar contract address of the token
- * @returns Token metadata (name and symbol) if known, otherwise null
+ * @returns Token metadata (name and symbol) if known or cached, otherwise null
  */
 export function resolveTokenMetadata(tokenAddress: string): TokenMetadata | null {
   const candidate = tokenAddress.trim();
   if (!candidate) return null;
 
-  return TOKEN_METADATA[candidate] ?? null;
+  const cached = getCachedTokenMetadata(candidate);
+  if (cached) {
+    return cached;
+  }
+
+  return KNOWN_TOKEN_METADATA[candidate] ?? null;
 }
 
 /**
@@ -53,21 +56,24 @@ export function formatTokenDisplay(tokenAddress: string): string {
   return truncateAddress(tokenAddress);
 }
 
+
 /**
- * Formats a base-unit token amount (7 decimals, the Stellar standard) as a
- * decimal string.
+ * Formats a base-unit token amount as a decimal string using the token's decimals
+ * (defaulting to 7, the Stellar standard).
  *
- * @param raw - Token amount in base units (stroops), as a string
+ * @param raw - Token amount in base units, as a string
+ * @param decimals - Token decimal precision (defaults to 7)
  * @returns Decimal string with trailing zeros trimmed (e.g., "1234567" → "0.1234567",
  *   "10000000" → "1"). Truncates fractional digits by division; no rounding applied.
  */
-export function formatAmount(raw: string): string {
+export function formatAmount(raw: string, decimals: number = 7): string {
   const value = BigInt(raw);
-  const base = 10n ** STROOP_DECIMALS;
+  if (decimals === 0) return value.toString();
+  const base = 10n ** BigInt(decimals);
   const whole = value / base;
   const frac = value % base;
   if (frac === 0n) return whole.toString();
-  const fracStr = frac.toString().padStart(7, "0").replace(/0+$/, "");
+  const fracStr = frac.toString().padStart(decimals, "0").replace(/0+$/, "");
   return `${whole}.${fracStr}`;
 }
 
@@ -76,8 +82,9 @@ export function formatAmount(raw: string): string {
  * contracts keep the compact numeric display so cards and table cells remain
  * easy to scan.
  */
-export function formatTokenAmount(raw: string, tokenAddress: string): string {
-  const amount = formatAmount(raw);
+export function formatTokenAmount(raw: string, tokenAddress: string, decimals?: number): string {
+  const resolvedDecimals = decimals ?? getCachedTokenDecimals(tokenAddress) ?? 7;
+  const amount = formatAmount(raw, resolvedDecimals);
   const metadata = resolveTokenMetadata(tokenAddress);
   return metadata ? `${amount} ${metadata.symbol}` : amount;
 }
@@ -87,10 +94,13 @@ export function formatTokenRate(
   raw: string,
   tokenAddress: string,
   period = "day",
+  decimals?: number,
 ): string {
+  const resolvedDecimals = decimals ?? getCachedTokenDecimals(tokenAddress) ?? 7;
   const metadata = resolveTokenMetadata(tokenAddress);
-  return `${formatAmount(raw)} ${metadata ? metadata.symbol : "tokens"}/${period}`;
+  return `${formatAmount(raw, resolvedDecimals)} ${metadata ? metadata.symbol : "tokens"}/${period}`;
 }
+
 
 /**
  * Truncates a Stellar address to a short display form.
@@ -124,6 +134,7 @@ export function formatTime(
   options?: Intl.DateTimeFormatOptions,
   locale?: string,
 ): string {
+  if (isBeyondDateRange(unixSeconds)) return FAR_FUTURE_LABEL;
   const date = new Date(Number(unixSeconds) * MS_PER_SECOND);
   const opts = { ...DEFAULT_TIME_FORMAT_OPTIONS, ...options };
   return new Intl.DateTimeFormat(locale, opts).format(date);
@@ -162,15 +173,20 @@ export function timeRemaining(endTimeSeconds: string): string {
 /**
  * Formats a maximum withdrawable amount hint string.
  *
- * @param rawWithdrawable - Withdrawable amount in base units (stroops), as a string
+ * @param rawWithdrawable - Withdrawable amount in base units of the stream's token, as a string
  * @returns Formatted hint message (e.g., "Maximum withdrawable amount: 1.5")
  */
-export function formatMaxWithdrawHint(rawWithdrawable: string, tokenAddress?: string): string {
+export function formatMaxWithdrawHint(
+  rawWithdrawable: string,
+  tokenAddress?: string,
+  decimals?: number,
+): string {
   const formatted = tokenAddress
-    ? formatTokenAmount(rawWithdrawable, tokenAddress)
-    : formatAmount(rawWithdrawable);
+    ? formatTokenAmount(rawWithdrawable, tokenAddress, decimals)
+    : formatAmount(rawWithdrawable, decimals ?? 7);
   return `Maximum withdrawable amount: ${formatted}`;
 }
+
 
 /**
  * Returns a relative countdown string for any Unix-second timestamp, labelled

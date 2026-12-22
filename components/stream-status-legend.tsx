@@ -17,7 +17,7 @@ export function StreamStatusLegend(): JSX.Element {
         const { label, description } = STREAM_STATUS_META[status];
         const { dot } = STREAM_STATUS_COLORS[status];
         return (
-        <div key={status} className="flex items-center gap-1.5">
+        <div key={status} className="flex flex-wrap items-center gap-x-1.5">
           {/* Colour dot mirrors the badge hue used in StreamCard / StreamTable */}
           <span
             data-status-dot={status}
@@ -25,7 +25,7 @@ export function StreamStatusLegend(): JSX.Element {
             aria-hidden="true"
           />
           <dt className="text-xs font-medium text-neutral-300">{label}</dt>
-          <dd className="sr-only">{description}</dd>
+          <dd className="text-xs text-neutral-400">{description}</dd>
         </div>
         );
       })}

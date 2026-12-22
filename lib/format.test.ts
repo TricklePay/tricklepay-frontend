@@ -14,6 +14,8 @@ import {
   timeRemaining,
   truncateAddress,
 } from "@/lib/format";
+import { nativeAssetContractId } from "@/lib/native-asset";
+import { clearTokenMetadataCache, setCachedTokenMetadata } from "@/lib/token-metadata";
 
 describe("formatAmount", () => {
   it("formats whole amounts without a decimal point", () => {
@@ -59,7 +61,27 @@ describe("formatAmount", () => {
   it("treats an empty string as zero, the way BigInt does", () => {
     expect(formatAmount("")).toBe("0");
   });
+
+  it("formats 6-decimal token amounts accurately", () => {
+    expect(formatAmount("1000000", 6)).toBe("1");
+    expect(formatAmount("1500000", 6)).toBe("1.5");
+    expect(formatAmount("1234567", 6)).toBe("1.234567");
+    expect(formatAmount("1", 6)).toBe("0.000001");
+  });
+
+  it("formats 7-decimal token amounts accurately", () => {
+    expect(formatAmount("10000000", 7)).toBe("1");
+    expect(formatAmount("15000000", 7)).toBe("1.5");
+    expect(formatAmount("1", 7)).toBe("0.0000001");
+  });
+
+  it("formats 18-decimal token amounts accurately", () => {
+    expect(formatAmount("1000000000000000000", 18)).toBe("1");
+    expect(formatAmount("1500000000000000000", 18)).toBe("1.5");
+    expect(formatAmount("1", 18)).toBe("0.000000000000000001");
+  });
 });
+
 
 describe("formatAmount boundaries", () => {
   it("renders zero as a visible '0', never an empty string", () => {
@@ -122,10 +144,20 @@ describe("truncateAddress", () => {
 });
 
 describe("formatTokenDisplay", () => {
-  it("returns the symbol for a known token contract", () => {
+  it("returns the symbol for the native asset contract", () => {
     expect(
-      formatTokenDisplay("CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"),
-    ).toBe("USDC");
+      formatTokenDisplay(nativeAssetContractId()),
+    ).toBe("XLM");
+  });
+
+  it("returns the symbol for a dynamically cached token contract", () => {
+    const DYNAMIC_TOKEN = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM";
+    setCachedTokenMetadata(DYNAMIC_TOKEN, { symbol: "EURC", name: "Euro Coin" });
+    try {
+      expect(formatTokenDisplay(DYNAMIC_TOKEN)).toBe("EURC");
+    } finally {
+      clearTokenMetadataCache();
+    }
   });
 
   it("falls back to the truncated address for unknown contracts", () => {
@@ -134,10 +166,20 @@ describe("formatTokenDisplay", () => {
 });
 
 describe("formatTokenAmount", () => {
-  const USDC_CONTRACT = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
+  const NATIVE_CONTRACT = nativeAssetContractId();
 
-  it("appends the symbol for a known token contract", () => {
-    expect(formatTokenAmount("12500000", USDC_CONTRACT)).toBe("1.25 USDC");
+  it("appends the symbol for the native asset contract", () => {
+    expect(formatTokenAmount("12500000", NATIVE_CONTRACT)).toBe("1.25 XLM");
+  });
+
+  it("appends the symbol for a dynamically cached token contract", () => {
+    const DYNAMIC_TOKEN = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM";
+    setCachedTokenMetadata(DYNAMIC_TOKEN, { symbol: "EURC", name: "Euro Coin" });
+    try {
+      expect(formatTokenAmount("12500000", DYNAMIC_TOKEN)).toBe("1.25 EURC");
+    } finally {
+      clearTokenMetadataCache();
+    }
   });
 
   it("keeps an unknown token amount compact", () => {
@@ -146,10 +188,20 @@ describe("formatTokenAmount", () => {
 });
 
 describe("formatTokenRate", () => {
-  const USDC_CONTRACT = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
+  const NATIVE_CONTRACT = nativeAssetContractId();
 
-  it("uses the symbol in a known-token rate", () => {
-    expect(formatTokenRate("12500000", USDC_CONTRACT)).toBe("1.25 USDC/day");
+  it("uses the symbol in a native-token rate", () => {
+    expect(formatTokenRate("12500000", NATIVE_CONTRACT)).toBe("1.25 XLM/day");
+  });
+
+  it("uses the symbol for a dynamically cached token contract", () => {
+    const DYNAMIC_TOKEN = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM";
+    setCachedTokenMetadata(DYNAMIC_TOKEN, { symbol: "EURC", name: "Euro Coin" });
+    try {
+      expect(formatTokenRate("12500000", DYNAMIC_TOKEN)).toBe("1.25 EURC/day");
+    } finally {
+      clearTokenMetadataCache();
+    }
   });
 
   it("keeps an unknown-token rate readable", () => {
@@ -358,3 +410,13 @@ describe("formatTime", () => {
   });
 });
 
+
+describe("formatTime beyond the Date range", () => {
+  it.each(["18446744073709551615", "8640000000001"])("renders fixed text for %s", (seconds) => {
+    expect(formatTime(seconds)).toBe("Far in the future");
+  });
+
+  it("still formats a normal time", () => {
+    expect(formatTime("1700000000", { timeZone: "UTC" }, "en-US")).toContain("2023");
+  });
+});
