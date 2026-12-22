@@ -51,6 +51,18 @@ describe("parseStreamView", () => {
     expect(() => parseStreamView([])).toThrow(/must be an object/);
   });
 
+  it("accepts a null, missing or numeric-string chainCreatedAt", () => {
+    expect(() => parseStreamView(validStream({ chainCreatedAt: null }))).not.toThrow();
+    expect(() => parseStreamView(validStream())).not.toThrow();
+    expect(() => parseStreamView(validStream({ chainCreatedAt: "1700000000" }))).not.toThrow();
+  });
+
+  it("rejects a malformed chainCreatedAt", () => {
+    expect(() => parseStreamView(validStream({ chainCreatedAt: "yesterday" }))).toThrow(
+      /response\.chainCreatedAt must be a decimal integer string/,
+    );
+  });
+
   it("rejects a missing string field and names it", () => {
     const withoutRecipient = omit(validStream(), "recipient");
     expect(() => parseStreamView(withoutRecipient)).toThrow(

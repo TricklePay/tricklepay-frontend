@@ -4,6 +4,8 @@ import Link from "next/link";
 import type { JSX } from "react";
 
 import { useNow } from "@/hooks/use-now";
+import { FOCUS_RING, OUTLINE_BUTTON } from "@/lib/button-classes";
+import { downloadIcs, timelineToIcs } from "@/lib/calendar";
 import { DEFAULT_TIME_FORMAT_OPTIONS, formatTokenAmount } from "@/lib/format";
 import { buildWithdrawalTimeline, TIMELINE_DAYS } from "@/lib/withdrawal-timeline";
 import type { StreamView } from "@/types/stream";
@@ -45,6 +47,13 @@ export function WithdrawalTimeline({
           </li>
         ))}
       </ol>
+      <button
+        type="button"
+        onClick={() => downloadIcs("tricklepay-upcoming-withdrawals.ics", timelineToIcs(entries))}
+        className={`${OUTLINE_BUTTON} ${FOCUS_RING} mt-3 text-neutral-300 hover:border-neutral-500`}
+      >
+        Download as calendar (.ics)
+      </button>
     </details>
   );
 }

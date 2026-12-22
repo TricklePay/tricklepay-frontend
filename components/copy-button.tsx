@@ -2,6 +2,8 @@
 
 import { type JSX, useState } from "react";
 
+import { BUTTON_BASE, FOCUS_RING } from "@/lib/button-classes";
+
 // How long the "copied" confirmation stays visible: long enough to notice,
 // short enough that the button is ready again for the next copy.
 const COPIED_FEEDBACK_MS = 1_500;
@@ -34,7 +36,7 @@ export function CopyButton({ value, label }: { value: string; label: string }): 
       onClick={() => void copy()}
       title={copied ? `Copied ${label}!` : `Copy ${label}`}
       aria-label={copied ? `Copied ${label}` : `Copy ${label}`}
-      className={`inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] rounded px-2.5 py-2 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1 ${
+      className={`${BUTTON_BASE} ${FOCUS_RING} gap-1 min-w-[44px] rounded px-2.5 py-2 text-xs transition-colors duration-150 focus-visible:ring-offset-1 ${
         copied
           ? "text-green-400"
           : "text-neutral-500 hover:text-neutral-300"

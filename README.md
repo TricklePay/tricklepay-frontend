@@ -68,7 +68,11 @@ See also [Running locally](#running-locally) for the short version,
 - **Wallet connect** via Freighter, with silent session restore and a
   network-mismatch warning.
 - **Dashboard** splitting streams into incoming (you receive) and outgoing
-  (you send).
+  (you send). The status filter, sort and token filter live in the URL; see
+  [docs/dashboard-url-parameters.md](docs/dashboard-url-parameters.md). The
+  lists refresh in the background; see
+  [docs/dashboard-refresh.md](docs/dashboard-refresh.md). The search box is
+  described in [docs/dashboard-search.md](docs/dashboard-search.md).
 - **Live balances** — a streaming stream's withdrawable amount is recomputed
   every second client-side, using the same linear vesting math as the contract,
   so it climbs in real time without polling.
@@ -86,7 +90,11 @@ See also [Running locally](#running-locally) for the short version,
 - **Reduced-motion support** — visitors with the OS-level "reduce motion" preference enabled get all animations and transitions (skeleton shimmer, spinners, progress pulses, hover/focus transitions) collapsed to a single frame, app-wide (`prefers-reduced-motion` in `app/globals.css`).
 - **Light theme toggle** — a header button flips the whole app between dark (default) and light, persisted in `localStorage` and applied before first paint to avoid a flash of the wrong theme. See `components/theme-toggle.tsx`, `components/theme-provider.tsx`, and `lib/theme.ts`.
 - **Freshness indicator** — each dashboard list shows "Updated N seconds/minutes/hours ago" next to its Refresh button, from the timestamp of that list's own last successful fetch (`hooks/use-stream-page.ts`'s `lastUpdated`). It ticks as time passes, updates immediately after any refresh (manual, background, or load-more), and is in a polite live region so the elapsed time is announced to assistive technology without interrupting.
-- **CSV export** — "Export CSV" next to each dashboard list downloads the currently visible streams (respecting the active filter) as a spreadsheet, built client-side with no server call. Amounts and times are written as exact strings (`lib/csv.ts`, `lib/format.ts`, `lib/timezone.ts`), never through `Number()`, so a balance beyond `Number.MAX_SAFE_INTEGER` is never silently rounded.
+- **CSV export** — "Export CSV" next to each dashboard list downloads the currently visible streams (respecting the active filter) as a spreadsheet, built client-side with no server call. Amounts and times are written as exact strings (`lib/csv.ts`, `lib/format.ts`, `lib/timezone.ts`), never through `Number()`, so a balance beyond `Number.MAX_SAFE_INTEGER` is never silently rounded. See [docs/dashboard-csv-export.md](docs/dashboard-csv-export.md) for the columns, units and encoding.
+- **Withdraw all** - a button on the dashboard queues one withdrawal per incoming stream that has something available and signs them one at a time. See [docs/withdraw-all.md](docs/withdraw-all.md).
+- **Upcoming withdrawals** - a list of the cliffs and ends in the next 30 days across incoming streams, with the projected withdrawable amount at each date and an option to export it as a calendar file. See [components/withdrawal-timeline.tsx](components/withdrawal-timeline.tsx).
+- **Withdrawal notification** - an opt-in browser notification when a stream's withdrawable amount first reaches a threshold, with nothing sent to a server. See [docs/withdrawal-notifications.md](docs/withdrawal-notifications.md).
+- **Address labels** - names you give to counterparty addresses, kept only in this browser and shown beside the address. See [docs/persisted-client-state.md](docs/persisted-client-state.md#5-address-labels).
 - **Branded loading indicator** — indeterminate loading states (route transitions, wallet connect) use `components/brand-spinner.tsx`, three bouncing indigo dots echoing the trickle-drop mark in `app/icon.svg`, instead of a generic spinner. Content-shaped loading (stream lists, stream detail) keeps the existing skeletons in `components/skeleton.tsx`. Every view renders either one through the shared `components/loading-state.tsx`, so loading is announced to screen readers the same way everywhere.
 
 ## Stack
@@ -160,8 +168,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow.
 
 ### Running unit tests (Vitest)
 
-Unit tests cover the pure modules in `lib/` and component flows, run with
-[Vitest](https://vitest.dev/):
+Unit tests cover `lib/`, `components/`, `hooks/`, `app/`, `scripts/`, and the root
+`middleware.ts`, run with [Vitest](https://vitest.dev/):
 
 ```bash
 npm test
@@ -305,6 +313,15 @@ covers port clashes, contract-id validation errors, and Node version failures.
 ### Stale Build Serving Old Contract ID
 - **What you see:** Transactions continue targeting a previously configured contract address even after updating `NEXT_PUBLIC_CONTRACT_ID` in `.env.local`, or transaction submissions fail with `HostError` / invalid contract invocation errors.
 - **Fix:** Because `NEXT_PUBLIC_*` values are inlined at build time, stop the application server and run `npm run build` (or restart `npm run dev`) to recompile the client bundle with the updated contract ID.
+
+### Browser Notifications Blocked or Not Shown
+- **What you see:** The "Notify me when a withdrawal is available" checkbox is ticked but no notification appears, or the browser reports notifications as blocked for the site.
+- **Fix:** Reset the site permission, then tick the checkbox again so the browser asks once more.
+  - **Chrome / Edge:** click the icon left of the address bar, open Site settings and set Notifications to Ask or Allow.
+  - **Firefox:** click the icon left of the address bar, open Permissions and remove the blocked Notifications entry.
+  - **Safari:** open Safari > Settings > Websites > Notifications and set this site to Allow.
+- **Keep the tab open:** the alert is raised by the page itself, with no push service or background worker, so the TricklePay tab must stay open. A closed tab never notifies, and browsers can delay timers in a background tab.
+- **More detail:** see [docs/withdrawal-notifications.md](docs/withdrawal-notifications.md).
 
 ## Glossary of Streaming Terms
 
@@ -482,6 +499,9 @@ one-line description of each document.
 
 How token symbols and decimals are resolved, and what the app shows when
 they cannot be read, is described in [docs/token-metadata.md](docs/token-metadata.md).
+
+For how the app, the wallet, the REST API and Soroban RPC fit together, start with
+[docs/architecture.md](docs/architecture.md).
 
 Conventions for writing components and hooks are documented in
 [`component-conventions.md`](docs/component-conventions.md) and

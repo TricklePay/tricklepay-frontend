@@ -32,6 +32,8 @@ const STREAM_EVENT_KINDS: readonly StreamEventKind[] = [
   "created",
   "withdrawn",
   "cancelled",
+  "topped_up",
+  "recipient_transferred",
 ];
 
 /**
@@ -115,6 +117,11 @@ export function parseStreamView(value: unknown, path = "response"): StreamView {
   }
   for (const key of ["startTime", "endTime", "cliffTime"]) {
     requireIntegerString(value, key, path);
+  }
+
+  // Older rows have no creation time, so a missing or null value is accepted.
+  if (value.chainCreatedAt !== undefined && value.chainCreatedAt !== null) {
+    requireIntegerString(value, "chainCreatedAt", path);
   }
 
   const status = value.status;

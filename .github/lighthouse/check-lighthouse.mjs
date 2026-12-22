@@ -14,6 +14,8 @@ const PAGES = [
 const CATEGORY_FLOORS = {
   accessibility: 0.9,
   "best-practices": 0.9,
+  // Kept deliberately low: shared CI runners make performance scores noisy.
+  performance: 0.5,
 };
 
 // Specific accessibility audits that must pass (score === 1) or be notApplicable.
@@ -34,12 +36,11 @@ for (const page of PAGES) {
   const reportPath = path.join(REPORT_DIR, `${page.name}.report.json`);
   const report = JSON.parse(readFileSync(reportPath, "utf8"));
 
-  const a11yScore = report.categories?.accessibility?.score ?? 0;
-  const bpScore = report.categories?.["best-practices"]?.score ?? 0;
-
-  summaryRows.push(
-    `| ${page.name} (\`${page.path}\`) | ${Math.round(a11yScore * 100)} | ${Math.round(bpScore * 100)} |`,
+  const scores = Object.keys(CATEGORY_FLOORS).map((catId) =>
+    Math.round((report.categories?.[catId]?.score ?? 0) * 100),
   );
+
+  summaryRows.push(`| ${page.name} (\`${page.path}\`) | ${scores.join(" | ")} |`);
 
   for (const [catId, floor] of Object.entries(CATEGORY_FLOORS)) {
     const score = report.categories?.[catId]?.score;
@@ -69,8 +70,8 @@ for (const page of PAGES) {
 const summaryText = [
   "## Lighthouse Results",
   "",
-  "| Page | Accessibility | Best Practices |",
-  "| --- | --- | --- |",
+  "| Page | Accessibility | Best Practices | Performance |",
+  "| --- | --- | --- | --- |",
   ...summaryRows,
   "",
 ].join("\n");
