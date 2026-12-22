@@ -80,6 +80,37 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # @vitest/coverage-v8 is not in package-lock.json, so add it for this run
+      # only, at the same version as the installed vitest.
+      - name: Run unit tests with coverage
+        if: matrix.node-version == '22'
+        env:
+          NO_COLOR: "1"
+        run: |
+          set -o pipefail
+          VITEST_VERSION=$(node -p "require('./node_modules/vitest/package.json').version")
+          npm install --no-save --ignore-scripts "@vitest/coverage-v8@$VITEST_VERSION"
+          npm run test:coverage 2>&1 | tee "$RUNNER_TEMP/coverage.log"
+
+      - name: Write coverage table to the job summary
+        if: always() && matrix.node-version == '22'
+        run: |
+          {
+            echo "### Coverage"
+            echo '```'
+            sed -n '/Coverage report/,$p' "$RUNNER_TEMP/coverage.log" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload lcov report
+        if: always() && matrix.node-version == '22'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage-lcov
+          path: coverage/lcov.info
+          retention-days: 7
+          if-no-files-found: ignore
+
       - run: npm run build
         env:
           NEXT_PUBLIC_CONTRACT_ID: "CA3D5KRYM6CB7OWQ6TWYRR3Z4T7GNZLKERYNZGGA5SOAOPIFY6YQGAXE"
