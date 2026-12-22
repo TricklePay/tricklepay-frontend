@@ -11,7 +11,7 @@
 // row opened in any spreadsheet, in any timezone, reads the same instant.
 
 import { formatAmount } from "@/lib/format";
-import { formatUtcFromUnixSeconds } from "@/lib/timezone";
+import { formatUtcFromUnixSeconds, isBeyondDateRange } from "@/lib/timezone";
 import { getCachedTokenDecimals } from "@/lib/token-decimals";
 import type { StreamEvent, StreamView } from "@/types/stream";
 
@@ -51,6 +51,11 @@ export function escapeCsvField(value: string): string {
   return value;
 }
 
+// A time no Date can hold is written as its raw seconds, so no data is lost.
+function csvTime(unixSeconds: string): string {
+  return isBeyondDateRange(unixSeconds) ? unixSeconds : formatUtcFromUnixSeconds(unixSeconds);
+}
+
 function streamRow(stream: StreamView): string[] {
   // falls back to 7 until the token's decimals have been read
   const decimals = getCachedTokenDecimals(stream.token) ?? 7;
@@ -65,9 +70,9 @@ function streamRow(stream: StreamView): string[] {
     formatAmount(stream.withdrawn, decimals),
     formatAmount(stream.withdrawable, decimals),
     formatAmount(stream.locked, decimals),
-    formatUtcFromUnixSeconds(stream.startTime),
-    formatUtcFromUnixSeconds(stream.endTime),
-    formatUtcFromUnixSeconds(stream.cliffTime),
+    csvTime(stream.startTime),
+    csvTime(stream.endTime),
+    csvTime(stream.cliffTime),
     String(decimals),
   ];
 }
@@ -104,7 +109,7 @@ function eventRow(event: StreamEvent, streamToken: string, decimals: number): st
     event.kind,
     event.streamId,
     String(event.ledger),
-    event.closedAt != null ? formatUtcFromUnixSeconds(event.closedAt) : "",
+    event.closedAt != null ? csvTime(event.closedAt) : "",
     event.txHash,
     event.token ?? streamToken,
     // A created event carries totalAmount, a withdrawn event carries amount.

@@ -134,7 +134,7 @@ Both are kept only in the browser and are not sent to the backend.
 Open the browser devtools console and run:
 
 ```js
-// View all four items
+// View stored items
 localStorage.getItem("trickle-theme");
 // → "dark" or "light" or null
 
@@ -144,6 +144,13 @@ localStorage.getItem("tricklepay-create-form-draft");
 
 localStorage.getItem("tricklepay-last-token");
 // → "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM" or null
+
+localStorage.getItem("tricklepay-page-size");
+// → "10", "25", "50", "100" or null
+
+// One key per stream, with the stream id after the colon
+localStorage.getItem("tricklepay-withdraw-notify:12");
+// → "1" or null
 
 // The filter is in the URL, not localStorage
 new URLSearchParams(window.location.search).get("filter");
@@ -195,6 +202,15 @@ remembered. Or run in the devtools console:
 localStorage.removeItem("tricklepay-last-token");
 ```
 
+### Clear everything TricklePay stores with one button
+
+The footer has a **Clear data stored in this browser** button. It lists what it
+will remove and asks for confirmation. It then removes every key that starts
+with `trickle` from local and session storage: the keys in this document, plus
+the withdrawal notification settings, the streams per page choice, the wallet
+disconnect choice and short-lived page notes. Keys without that prefix are not
+touched. The code is in `lib/browser-data.ts`.
+
 ### Reset the status filter
 
 Click the **Clear** button next to the filter chips on the dashboard, or navigate
@@ -202,7 +218,7 @@ to the root URL (`/`) without a `?filter=` parameter.
 
 ## Privacy and data transmission
 
-- **Nothing is sent anywhere.** The four persisted items are stored in the
+- **Nothing is sent anywhere.** The persisted items are stored in the
   browser's `localStorage` only. They are never transmitted to the backend, the
   RPC endpoint, or any third-party service.
 - **No tracking or analytics.** The frontend does not include any analytics
@@ -220,6 +236,9 @@ to the root URL (`/`) without a `?filter=` parameter.
   is kept under `tricklepay-last-token` to prefill the next form. It is a public
   contract id, readable by any script on the same origin but not sent to the
   backend or logged.
+- **The page size and notification opt-ins are stored locally.** The page size
+  is a number, and each opt-in key holds a stream id and `1`. Both stay in
+  `localStorage` and are never sent to the backend or logged.
 
 ## Implementation references
 
@@ -242,8 +261,9 @@ to the root URL (`/`) without a `?filter=` parameter.
 
 ## Summary
 
-The TricklePay frontend stores a theme choice, a create-stream form draft, and
-the last token used in `localStorage`, and a status filter in the URL query
+The TricklePay frontend stores a theme choice, a create-stream form draft, the
+last token used, address labels, the streams per page choice and per stream
+notification opt-ins in `localStorage`, and a status filter in the URL query
 string. None of this data is transmitted to any server. Users can clear it at any
 time through the browser's data management UI, the devtools console, the in-app
 "Discard draft" control, or the "Clear saved token" control beside the token

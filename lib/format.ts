@@ -4,6 +4,7 @@ import {
   KNOWN_TOKEN_METADATA,
   type TokenMetadata,
 } from "@/lib/token-metadata";
+import { FAR_FUTURE_LABEL, isBeyondDateRange } from "@/lib/timezone";
 
 export type { TokenMetadata };
 
@@ -133,6 +134,7 @@ export function formatTime(
   options?: Intl.DateTimeFormatOptions,
   locale?: string,
 ): string {
+  if (isBeyondDateRange(unixSeconds)) return FAR_FUTURE_LABEL;
   const date = new Date(Number(unixSeconds) * MS_PER_SECOND);
   const opts = { ...DEFAULT_TIME_FORMAT_OPTIONS, ...options };
   return new Intl.DateTimeFormat(locale, opts).format(date);

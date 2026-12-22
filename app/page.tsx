@@ -27,6 +27,7 @@ import { takePendingNotice } from "@/lib/pending-notice";
 import { filterStreamsByAddress } from "@/lib/stream-search";
 import { isStreamSortOption, sortStreams, STREAM_SORT_OPTIONS, type StreamSortOption } from "@/lib/stream-sort";
 import { formatStreamsTotal } from "@/lib/stream-total";
+import { getCachedTokenDecimals } from "@/lib/token-decimals";
 import type { PendingNotice } from "@/types/notice";
 import type { StreamStatus } from "@/types/stream";
 
@@ -83,6 +84,8 @@ function StreamSection({
     : `Load more (${remaining}${filter === "all" ? "" : " unfiltered"} remaining)`;
   useTokenDecimals(visible.map((stream) => stream.token));
   const total = formatStreamsTotal(visible);
+  // The export needs every token's real decimals, so it stays off until they are read.
+  const decimalsPending = visible.some((stream) => getCachedTokenDecimals(stream.token) === null);
   // Single timer for both the countdown labels and the freshness label.
   // The 5 s tick is fast enough for the "Updated …" display and still
   // drives the pending-stream countdowns — having two separate useNow calls
@@ -143,9 +146,9 @@ function StreamSection({
                 streamsToCsv(visible),
               )
             }
-            disabled={visible.length === 0}
+            disabled={visible.length === 0 || decimalsPending}
             aria-label={`Export loaded ${title.toLowerCase()} streams as CSV`}
-            title="Exports loaded rows"
+            title={decimalsPending ? "Waiting for token decimals" : "Exports loaded rows"}
             className="inline-flex items-center justify-center min-h-[44px] gap-1 rounded border border-neutral-800 px-3 py-2 text-xs text-neutral-500 hover:border-neutral-600 hover:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1 disabled:opacity-40"
           >
             {/* download icon */}
@@ -161,6 +164,11 @@ function StreamSection({
             </svg>
             Export CSV
           </button>
+          {decimalsPending && visible.length > 0 && (
+            <span role="status" className="text-xs text-neutral-500">
+              Export unavailable until token decimals are read
+            </span>
+          )}
         </div>
       </div>
 

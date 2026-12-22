@@ -5,13 +5,25 @@
 // Every time is written in UTC ("Z" form), so the reminder lands on the same
 // instant in any calendar app regardless of the viewer's timezone.
 
+import { downloadBlob } from "@/lib/download";
 import { formatTokenDisplay } from "@/lib/format";
+import { isBeyondDateRange } from "@/lib/timezone";
+import type { TimelineEntry } from "@/lib/withdrawal-timeline";
 import type { StreamView } from "@/types/stream";
 
 // RFC 5545 section 3.1: lines longer than 75 octets are folded with CRLF + space.
 const MAX_LINE_LENGTH = 75;
 
+/** Thrown for a time that is too far in the future to write to a calendar. */
+export class CalendarTimeRangeError extends RangeError {
+  constructor(readonly unixSeconds: string) {
+    super(`Time ${unixSeconds} is outside the range a calendar file can hold.`);
+    this.name = "CalendarTimeRangeError";
+  }
+}
+
 function icsUtc(unixSeconds: string): string {
+  if (isBeyondDateRange(unixSeconds)) throw new CalendarTimeRangeError(unixSeconds);
   return new Date(Number(unixSeconds) * 1000)
     .toISOString()
     .replace(/[-:]/g, "")
@@ -26,25 +38,56 @@ function escapeText(value: string): string {
     .replace(/\r?\n/g, "\\n");
 }
 
+const encoder = new TextEncoder();
+
+// The limit counts octets, not characters, and a fold never lands inside a
+// character. The first line holds 75 octets, and each continuation line holds
+// 74 plus the leading space.
 function foldLine(line: string): string {
-  if (line.length <= MAX_LINE_LENGTH) return line;
-  const parts = [line.slice(0, MAX_LINE_LENGTH)];
-  for (let i = MAX_LINE_LENGTH; i < line.length; i += MAX_LINE_LENGTH - 1) {
-    parts.push(line.slice(i, i + MAX_LINE_LENGTH - 1));
+  if (encoder.encode(line).length <= MAX_LINE_LENGTH) return line;
+  const parts: string[] = [];
+  let current = "";
+  let size = 0;
+  let limit = MAX_LINE_LENGTH;
+  for (const char of line) {
+    const bytes = encoder.encode(char).length;
+    if (size + bytes > limit) {
+      parts.push(current);
+      current = "";
+      size = 0;
+      limit = MAX_LINE_LENGTH - 1;
+    }
+    current += char;
+    size += bytes;
   }
+  parts.push(current);
   return parts.join("\r\n ");
 }
 
-function event(stream: StreamView, kind: "cliff" | "end", unixSeconds: string, stamp: string): string[] {
+function event(streamId: string, token: string, kind: "cliff" | "end", unixSeconds: string, stamp: string): string[] {
   const label = kind === "cliff" ? "cliff unlocks" : "stream ends";
   return [
     "BEGIN:VEVENT",
-    `UID:tricklepay-stream-${stream.id}-${kind}@tricklepay`,
+    `UID:tricklepay-stream-${streamId}-${kind}@tricklepay`,
     `DTSTAMP:${stamp}`,
     `DTSTART:${icsUtc(unixSeconds)}`,
-    `SUMMARY:${escapeText(`Stream #${stream.id} (${formatTokenDisplay(stream.token)}): ${label}`)}`,
+    `SUMMARY:${escapeText(`Stream #${streamId} (${formatTokenDisplay(token)}): ${label}`)}`,
     "END:VEVENT",
   ];
+}
+
+// Wraps VEVENT blocks in one VCALENDAR. Shared by the stream page and the
+// upcoming withdrawals export, so both files have the same shape.
+function calendar(events: string[][]): string {
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//TricklePay//Stream//EN",
+    "CALSCALE:GREGORIAN",
+    ...events.flat(),
+    "END:VCALENDAR",
+  ];
+  return lines.map(foldLine).join("\r\n") + "\r\n";
 }
 
 /**
@@ -54,31 +97,24 @@ function event(stream: StreamView, kind: "cliff" | "end", unixSeconds: string, s
  */
 export function streamToIcs(stream: StreamView, now: Date = new Date()): string {
   const stamp = icsUtc(String(Math.floor(now.getTime() / 1000)));
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//TricklePay//Stream//EN",
-    "CALSCALE:GREGORIAN",
-  ];
+  const events: string[][] = [];
   if (stream.cliffTime !== stream.startTime) {
-    lines.push(...event(stream, "cliff", stream.cliffTime, stamp));
+    events.push(event(stream.id, stream.token, "cliff", stream.cliffTime, stamp));
   }
-  lines.push(...event(stream, "end", stream.endTime, stamp));
-  lines.push("END:VCALENDAR");
-  return lines.map(foldLine).join("\r\n") + "\r\n";
+  events.push(event(stream.id, stream.token, "end", stream.endTime, stamp));
+  return calendar(events);
+}
+
+/**
+ * Builds one calendar document for the upcoming withdrawals list. Each entry
+ * keeps the UID the stream page uses (stream id and kind), so it is unique per
+ * entry and stable across downloads.
+ */
+export function timelineToIcs(entries: TimelineEntry[], now: Date = new Date()): string {
+  const stamp = icsUtc(String(Math.floor(now.getTime() / 1000)));
+  return calendar(entries.map((e) => event(e.streamId, e.token, e.kind, e.time.toString(), stamp)));
 }
 
 export function downloadIcs(filename: string, ics: string): void {
-  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  try {
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  downloadBlob(filename, new Blob([ics], { type: "text/calendar;charset=utf-8" }));
 }
