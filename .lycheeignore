@@ -1,0 +1,8 @@
+# URLs the link check skips, one regular expression per line.
+
+# Local development servers, which are not running in CI.
+^https?://localhost
+^https?://127\.0\.0\.1
+
+# npmjs.com rejects automated requests.
+^https://www\.npmjs\.com/
