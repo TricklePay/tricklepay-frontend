@@ -62,6 +62,8 @@ export function buildCsp(
     `object-src 'none'`,
     `base-uri 'self'`,
     `form-action 'self'`,
+    // production only, so http://localhost in development keeps working
+    ...(isProd ? ["upgrade-insecure-requests"] : []),
   ];
 
   if (trimmedReportUri) {

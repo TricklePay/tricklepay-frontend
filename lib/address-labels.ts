@@ -44,3 +44,53 @@ export function setAddressLabel(address: string, label: string): void {
 export function removeAddressLabel(address: string): void {
   setAddressLabel(address, "");
 }
+
+const STELLAR_ADDRESS = /^G[A-Z2-7]{55}$/;
+const MAX_IMPORT_BYTES = 200_000;
+
+/** The whole address book as pretty JSON, ready to save as a file. */
+export function exportAddressLabels(): string {
+  return JSON.stringify(readAddressLabels(), null, 2);
+}
+
+export type ImportResult = { ok: true; added: number } | { ok: false; error: string };
+
+/**
+ * Merges labels from a JSON file into the address book. The file is checked
+ * in full first, so an invalid one leaves the book untouched.
+ */
+export function importAddressLabels(text: string): ImportResult {
+  if (typeof window === "undefined") return { ok: false, error: "Not available here." };
+  if (text.length > MAX_IMPORT_BYTES) return { ok: false, error: "File is too large." };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "File is not valid JSON." };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, error: "Expected an object of address to label." };
+  }
+  const incoming: AddressLabels = {};
+  for (const [address, label] of Object.entries(parsed as Record<string, unknown>)) {
+    if (!STELLAR_ADDRESS.test(address)) {
+      return { ok: false, error: `Not a Stellar address: ${address.slice(0, 20)}` };
+    }
+    if (typeof label !== "string" || !label.trim() || label.trim().length > MAX_LABEL_LENGTH) {
+      return { ok: false, error: `Invalid label for ${address.slice(0, 8)}...` };
+    }
+    incoming[address] = label.trim();
+  }
+  const current = readAddressLabels();
+  const added = Object.keys(incoming).filter((address) => !(address in current)).length;
+  try {
+    window.localStorage.setItem(
+      ADDRESS_LABELS_STORAGE_KEY,
+      JSON.stringify({ ...current, ...incoming }),
+    );
+  } catch {
+    return { ok: false, error: "Could not save to browser storage." };
+  }
+  window.dispatchEvent(new Event(ADDRESS_LABELS_CHANGED_EVENT));
+  return { ok: true, added };
+}

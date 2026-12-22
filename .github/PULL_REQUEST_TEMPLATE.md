@@ -16,3 +16,5 @@ Closes #
 - [ ] `npm run typecheck` passes
 - [ ] `npm run lint` passes
 - [ ] Tested locally in the browser (where the change touches UI)
+- [ ] Documentation updated, or not applicable
+- [ ] `CHANGELOG.md` updated under Unreleased, or not applicable

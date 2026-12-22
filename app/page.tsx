@@ -20,6 +20,7 @@ import { useNow } from "@/hooks/use-now";
 import { useStreamPage, type StreamPage } from "@/hooks/use-stream-page";
 import { useTokenDecimals } from "@/hooks/use-token-decimals";
 import { useTokensMetadata } from "@/hooks/use-token-metadata";
+import { readAddressLabels } from "@/lib/address-labels";
 import { BUTTON_BASE, FOCUS_RING, OUTLINE_BUTTON } from "@/lib/button-classes";
 import { streamsToCsv } from "@/lib/csv";
 import { downloadCsv } from "@/lib/csv-download";
@@ -90,6 +91,7 @@ function StreamSection({
     : `Load more (${remaining}${filter === "all" ? "" : " unfiltered"} remaining)`;
   useTokenDecimals(visible.map((stream) => stream.token));
   const total = formatStreamsTotal(visible);
+  const [withLabels, setWithLabels] = useState(false);
   // Same rows as `total`, so it follows the status filter, token filter and search.
   const withdrawableTotal = formatStreamsTotal(visible, "withdrawable");
   // The export needs every token's real decimals, so it stays off until they are read.
@@ -147,11 +149,19 @@ function StreamSection({
             </svg>
             Refresh
           </button>
+          <label className="flex items-center gap-1 text-xs text-neutral-500">
+            <input
+              type="checkbox"
+              checked={withLabels}
+              onChange={(e) => setWithLabels(e.target.checked)}
+            />
+            Include labels
+          </label>
           <button
             onClick={() =>
               downloadCsv(
                 streamsCsvFilename(title),
-                streamsToCsv(visible),
+                streamsToCsv(visible, withLabels ? readAddressLabels() : undefined),
               )
             }
             disabled={visible.length === 0 || decimalsPending}

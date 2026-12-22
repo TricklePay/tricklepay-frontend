@@ -10,6 +10,7 @@
 // formatUtcFromUnixSeconds) rather than a locale-dependent Date string, so a
 // row opened in any spreadsheet, in any timezone, reads the same instant.
 
+import type { AddressLabels } from "@/lib/address-labels";
 import { formatAmount } from "@/lib/format";
 import { formatUtcFromUnixSeconds, isBeyondDateRange } from "@/lib/timezone";
 import { getCachedTokenDecimals } from "@/lib/token-decimals";
@@ -93,8 +94,14 @@ function streamRow(stream: StreamView): string[] {
  * are joined with CRLF per RFC 4180, including a trailing CRLF after the
  * last row.
  */
-export function streamsToCsv(streams: StreamView[]): string {
-  const rows = [[...CSV_COLUMNS], ...streams.map(streamRow)];
+export function streamsToCsv(streams: StreamView[], labels?: AddressLabels): string {
+  // With labels, two extra columns go on the end; without, the file is unchanged.
+  const rows = labels
+    ? [
+        [...CSV_COLUMNS, "Sender Label", "Recipient Label"],
+        ...streams.map((s) => [...streamRow(s), labels[s.sender] ?? "", labels[s.recipient] ?? ""]),
+      ]
+    : [[...CSV_COLUMNS], ...streams.map(streamRow)];
   return rows.map((row) => row.map(escapeCsvField).join(",")).join("\r\n") + "\r\n";
 }
 
