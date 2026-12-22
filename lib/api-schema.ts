@@ -117,6 +117,11 @@ export function parseStreamView(value: unknown, path = "response"): StreamView {
     requireIntegerString(value, key, path);
   }
 
+  // Older rows have no creation time, so a missing or null value is accepted.
+  if (value.chainCreatedAt !== undefined && value.chainCreatedAt !== null) {
+    requireIntegerString(value, "chainCreatedAt", path);
+  }
+
   const status = value.status;
   if (typeof status !== "string" || !STREAM_STATUSES.includes(status as StreamStatus)) {
     fail(`${path}.status`, `must be one of ${STREAM_STATUSES.join(", ")}`, status);

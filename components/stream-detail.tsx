@@ -19,7 +19,7 @@ import { useAccrual } from "@/hooks/use-accrual";
 import { useNow } from "@/hooks/use-now";
 import { useTokenDecimals } from "@/hooks/use-token-decimals";
 import { downloadIcs, streamToIcs } from "@/lib/calendar";
-import { formatTokenAmount } from "@/lib/format";
+import { formatTime, formatTokenAmount } from "@/lib/format";
 import { formatSchedule, NO_CLIFF_LABEL } from "@/lib/schedule";
 import { navigateBack } from "@/lib/scroll";
 import { isStreamRecipient, isStreamSender } from "@/lib/stream-role";
@@ -209,6 +209,7 @@ export function StreamDetail({
           label={stream.status === "cancelled" ? "Returned to sender" : "Locked"}
           value={formatTokenAmount(stream.locked, stream.token)}
         />
+        {stream.chainCreatedAt && <Field label="Created" value={formatTime(stream.chainCreatedAt)} />}
         <Field
           label="Start"
           value={schedule.start.local}
