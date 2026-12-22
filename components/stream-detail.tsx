@@ -10,7 +10,7 @@ import { ProgressBar } from "@/components/progress-bar";
 import { StreamActions } from "@/components/stream-actions";
 import { StreamEventHistory } from "@/components/stream-event-history";
 import { StreamStatusBadge } from "@/components/stream-status-badge";
-import { TokenDisplay } from "@/components/token-display";
+import { TokenExplorerLink } from "@/components/token-explorer-link";
 import { VestingCurve } from "@/components/vesting-curve";
 import { VestingProjection } from "@/components/vesting-projection";
 import { useWallet } from "@/components/wallet-provider";
@@ -19,11 +19,11 @@ import { useAccrual } from "@/hooks/use-accrual";
 import { useNow } from "@/hooks/use-now";
 import { useTokenDecimals } from "@/hooks/use-token-decimals";
 import { downloadIcs, streamToIcs } from "@/lib/calendar";
-import { formatTokenAmount } from "@/lib/format";
+import { formatTime, formatTokenAmount } from "@/lib/format";
 import { formatSchedule, NO_CLIFF_LABEL } from "@/lib/schedule";
 import { navigateBack } from "@/lib/scroll";
 import { isStreamRecipient, isStreamSender } from "@/lib/stream-role";
-import { resolvedTimeZoneLabel } from "@/lib/timezone";
+import { isBeyondDateRange, resolvedTimeZoneLabel } from "@/lib/timezone";
 import { cliffPositionBps } from "@/lib/vesting";
 import type { StreamEvent, StreamView } from "@/types/stream";
 
@@ -203,12 +203,13 @@ export function StreamDetail({
 
       <dl className="grid grid-cols-2 gap-4 text-sm">        <Field label="From" value={<AddressWithLabel address={stream.sender} editable />} mono copyValue={stream.sender} />
         <Field label="To" value={<AddressWithLabel address={stream.recipient} editable />} mono copyValue={stream.recipient} />
-        <Field label="Token" value={<TokenDisplay token={stream.token} />} mono copyValue={stream.token} />
+        <Field label="Token" value={<TokenExplorerLink token={stream.token} />} mono copyValue={stream.token} />
         <Field label="Withdrawn" value={formatTokenAmount(stream.withdrawn, stream.token)} />
         <Field
           label={stream.status === "cancelled" ? "Returned to sender" : "Locked"}
           value={formatTokenAmount(stream.locked, stream.token)}
         />
+        {stream.chainCreatedAt && <Field label="Created" value={formatTime(stream.chainCreatedAt)} />}
         <Field
           label="Start"
           value={schedule.start.local}
@@ -235,10 +236,18 @@ export function StreamDetail({
       <button
         type="button"
         onClick={() => downloadIcs(`stream-${stream.id}.ics`, streamToIcs(stream))}
-        className="mt-3 inline-flex items-center justify-center min-h-[44px] rounded border border-neutral-700 px-3 py-2 text-xs text-neutral-400 hover:border-neutral-500 hover:text-neutral-200"
+        // streamToIcs throws CalendarTimeRangeError for such a stream.
+        disabled={isBeyondDateRange(stream.endTime)}
+        aria-describedby={isBeyondDateRange(stream.endTime) ? "calendar-unavailable" : undefined}
+        className="mt-3 inline-flex items-center justify-center min-h-[44px] rounded border border-neutral-700 px-3 py-2 text-xs text-neutral-400 hover:border-neutral-500 hover:text-neutral-200 disabled:cursor-not-allowed disabled:opacity-50"
       >
         Add to calendar
       </button>
+      {isBeyondDateRange(stream.endTime) && (
+        <p id="calendar-unavailable" className="mt-1 text-xs text-neutral-500">
+          This stream ends too far in the future to add to a calendar.
+        </p>
+      )}
       {isStreamRecipient(stream, wallet.address) &&
         (stream.status === "streaming" || stream.status === "pending") && (
           <WithdrawalNotifyToggle stream={stream} withdrawable={accrual.withdrawable} />

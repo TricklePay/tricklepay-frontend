@@ -410,3 +410,13 @@ describe("formatTime", () => {
   });
 });
 
+
+describe("formatTime beyond the Date range", () => {
+  it.each(["18446744073709551615", "8640000000001"])("renders fixed text for %s", (seconds) => {
+    expect(formatTime(seconds)).toBe("Far in the future");
+  });
+
+  it("still formats a normal time", () => {
+    expect(formatTime("1700000000", { timeZone: "UTC" }, "en-US")).toContain("2023");
+  });
+});

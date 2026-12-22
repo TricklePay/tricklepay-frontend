@@ -16,7 +16,8 @@ export default defineConfig({
     },
   },
   test: {
-    // Unit tests cover pure modules in lib/, components/, and hooks/. Playwright owns e2e/.
+    // Unit tests cover lib/, components/, hooks/, app/, scripts/, and the root
+    // middleware. Playwright owns e2e/.
     include: [
       "lib/**/*.test.ts",
       "components/**/*.test.ts",
@@ -25,6 +26,8 @@ export default defineConfig({
       "hooks/**/*.test.tsx",
       "app/**/*.test.ts",
       "app/**/*.test.tsx",
+      "scripts/**/*.test.ts",
+      "middleware.test.ts",
     ],
     environment: "node",
     setupFiles: ["./vitest.setup.ts"],
@@ -37,7 +40,7 @@ export default defineConfig({
       reportsDirectory: "./coverage",
       // Deliberately low starting floor; raise it as untested files get covered.
       thresholds: { lines: 20, functions: 20, branches: 20, statements: 20 },
-      include: ["lib/**/*.ts", "lib/**/*.tsx", "components/**/*.ts", "components/**/*.tsx", "hooks/**/*.ts", "hooks/**/*.tsx", "app/**/*.ts", "app/**/*.tsx"],
+      include: ["lib/**/*.ts", "lib/**/*.tsx", "components/**/*.ts", "components/**/*.tsx", "hooks/**/*.ts", "hooks/**/*.tsx", "app/**/*.ts", "app/**/*.tsx", "scripts/**/*.{js,mjs,ts}", "middleware.ts"],
       exclude: ["**/*.test.ts", "**/*.test.tsx", "**/*.d.ts"],
     },
   },

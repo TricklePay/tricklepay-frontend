@@ -4,6 +4,7 @@ import type { JSX } from "react";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { IndexerLagBanner } from "@/components/indexer-lag-banner";
+import { MockDataBanner } from "@/components/mock-data-banner";
 import { OfflineBanner } from "@/components/offline-banner";
 import { SkipLink } from "@/components/skip-link";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -190,6 +191,7 @@ export default function RootLayout({
           <WalletProvider>
             <SkipLink />
             <Header />
+            <MockDataBanner />
             <OfflineBanner />
             <IndexerLagBanner />
             {children}

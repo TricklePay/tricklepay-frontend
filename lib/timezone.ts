@@ -7,6 +7,16 @@
 // These helpers make the resolved zone explicit and echo the UTC equivalent
 // alongside it.
 
+// Largest millisecond value a Date can hold. A contract time (u64) can go far
+// beyond it, and Intl formatting and toISOString() throw a RangeError there.
+const MAX_DATE_MS = 8_640_000_000_000_000;
+
+export const FAR_FUTURE_LABEL = "Far in the future";
+
+export function isBeyondDateRange(unixSeconds: string): boolean {
+  return Number(unixSeconds) * 1000 > MAX_DATE_MS;
+}
+
 const UTC_DISPLAY_OPTIONS: Intl.DateTimeFormatOptions = {
   year: "numeric",
   month: "2-digit",
@@ -71,5 +81,6 @@ export function formatUtcFromLocalInput(local: string): string | null {
 // create-stream review step, which both already have resolved instants
 // rather than a raw `datetime-local` string.
 export function formatUtcFromUnixSeconds(unixSeconds: string): string {
+  if (isBeyondDateRange(unixSeconds)) return FAR_FUTURE_LABEL;
   return formatUtc(new Date(Number(unixSeconds) * 1000));
 }

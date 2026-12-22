@@ -43,10 +43,13 @@ test("the legend terms match the statuses shown on the dashboard", async ({ page
   const terms = (await legend.locator("dt").allTextContents()).map((term) => term.trim().toLowerCase());
   expect([...terms].sort()).toEqual([...shown].sort());
 
-  // Every term has a description, held in screen reader only text.
+  // Every term has a description that everyone can read.
   const descriptions = await legend.locator("dd").allTextContents();
   expect(descriptions).toHaveLength(terms.length);
   for (const description of descriptions) {
     expect(description.trim()).not.toBe("");
+  }
+  for (const description of await legend.locator("dd").all()) {
+    await expect(description).not.toHaveClass(/sr-only/);
   }
 });

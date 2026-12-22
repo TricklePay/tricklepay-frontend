@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type JSX, Suspense, useCallback, useEffect, useState } from "react";
+import { type JSX, Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { BrowserSupportNote } from "@/components/browser-support-note";
 import { CopyButton } from "@/components/copy-button";
@@ -15,12 +15,14 @@ import { useWallet } from "@/components/wallet-provider";
 import { WithdrawAll } from "@/components/withdraw-all";
 import { WithdrawalTimeline } from "@/components/withdrawal-timeline";
 import { useAccountSummary } from "@/hooks/use-account-summary";
+import { useFocusSearchShortcut } from "@/hooks/use-focus-search-shortcut";
 import { useNow } from "@/hooks/use-now";
 import { useStreamPage, type StreamPage } from "@/hooks/use-stream-page";
 import { useTokenDecimals } from "@/hooks/use-token-decimals";
 import { useTokensMetadata } from "@/hooks/use-token-metadata";
 import { streamsToCsv } from "@/lib/csv";
 import { downloadCsv } from "@/lib/csv-download";
+import { streamsCsvFilename } from "@/lib/export-filename";
 import { formatTokenDisplay, timeAgo } from "@/lib/format";
 import { DEFAULT_PAGE_SIZE, isPageSize, PAGE_SIZE_OPTIONS, readPageSize, writePageSize, type PageSize } from "@/lib/page-size";
 import { takePendingNotice } from "@/lib/pending-notice";
@@ -60,6 +62,7 @@ function StreamSection({
   sort,
   emptyMessage,
   showCreateLink = false,
+  showWithdrawable = false,
   className,
 }: {
   title: string;
@@ -70,6 +73,8 @@ function StreamSection({
   sort: StreamSortOption;
   emptyMessage: string;
   showCreateLink?: boolean;
+  /** Also show the sum of `withdrawable` per token (the recipient's view). */
+  showWithdrawable?: boolean;
   className?: string;
 }) {
   // The backend pages the full list. Filter only the rows loaded so far.
@@ -84,6 +89,8 @@ function StreamSection({
     : `Load more (${remaining}${filter === "all" ? "" : " unfiltered"} remaining)`;
   useTokenDecimals(visible.map((stream) => stream.token));
   const total = formatStreamsTotal(visible);
+  // Same rows as `total`, so it follows the status filter, token filter and search.
+  const withdrawableTotal = formatStreamsTotal(visible, "withdrawable");
   // The export needs every token's real decimals, so it stays off until they are read.
   const decimalsPending = visible.some((stream) => getCachedTokenDecimals(stream.token) === null);
   // Single timer for both the countdown labels and the freshness label.
@@ -142,7 +149,7 @@ function StreamSection({
           <button
             onClick={() =>
               downloadCsv(
-                `tricklepay-${title.toLowerCase()}-streams.csv`,
+                streamsCsvFilename(title),
                 streamsToCsv(visible),
               )
             }
@@ -177,6 +184,14 @@ function StreamSection({
           <span className="sr-only">Total streamed, the sum of stream amounts across visible streams. </span>
           Total streamed (sum of stream amounts):{" "}
           <span className="font-medium tabular-nums text-neutral-300">{total}</span>
+        </p>
+      )}
+
+      {!page.loading && showWithdrawable && (
+        <p className="mb-3 text-xs text-neutral-500">
+          <span className="sr-only">Total withdrawable, the sum of withdrawable amounts across visible streams. </span>
+          Total withdrawable (sum of withdrawable amounts):{" "}
+          <span className="font-medium tabular-nums text-neutral-300">{withdrawableTotal}</span>
         </p>
       )}
 
@@ -224,7 +239,12 @@ function StreamSection({
       {page.loading ? (
         <LoadingState variant="stream-list" label={`Loading ${title.toLowerCase()} streams`} />
       ) : (
-        <StreamList streams={visible} emptyMessage={emptyText} showCreateLink={showCreate} />
+        <StreamList
+          streams={visible}
+          emptyMessage={emptyText}
+          showCreateLink={showCreate}
+          caption={`${title} streams`}
+        />
       )}
 
       {page.hasMore && (
@@ -337,6 +357,8 @@ function Dashboard() {
   // asking the backend for a different one. Local state, not the URL — it
   // doesn't need to survive navigation the way the status filter does.
   const [addressQuery, setAddressQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  useFocusSearchShortcut(searchInputRef);
   const [debouncedQuery, setDebouncedQuery] = useState("");
 
   useEffect(() => {
@@ -412,6 +434,7 @@ function Dashboard() {
         <label className="flex-1">
           <span className="sr-only">Search by stream ID, token, or address</span>
           <input
+            ref={searchInputRef}
             type="search"
             value={addressQuery}
             onChange={(e) => setAddressQuery(e.target.value)}
@@ -576,6 +599,7 @@ function Dashboard() {
         addressQuery={addressQuery}
         sort={sort}
         emptyMessage="No incoming streams."
+        showWithdrawable
         className="mb-10"
       />
 

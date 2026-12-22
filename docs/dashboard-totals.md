@@ -27,6 +27,12 @@ streams currently shown in that section, grouped by token, using
 returned by the backend, the total follows the active filter. It is hidden while
 the section is loading.
 
+The Incoming section also shows "Total withdrawable (sum of withdrawable
+amounts):", the sum of `withdrawable` over the same visible streams, grouped by
+token (for example `3.5 USDC, 2 XLM`, or `0` when nothing can be withdrawn
+yet). It uses `formatStreamsTotal(streams, "withdrawable")`, so it follows the
+status filter, the token filter and the search exactly like the total above.
+
 ## How totals are computed
 
 The `total` figure comes from the backend's paginated response (`lib/api.ts`,

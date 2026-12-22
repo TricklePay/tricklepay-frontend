@@ -32,6 +32,13 @@ export function matchesStreamQuery(
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
 
+  if (needle.startsWith("ref:")) {
+    const refNeedle = needle.slice(4).trim();
+    if (!refNeedle) return true;
+    const refValue = ((stream as StreamView & { reference?: string }).reference ?? "").toLowerCase();
+    return refValue.includes(refNeedle);
+  }
+
   const idNeedle = needle.startsWith("#") ? needle.slice(1) : needle;
   if (idNeedle.length > 0 && stream.id.toLowerCase().startsWith(idNeedle)) {
     return true;

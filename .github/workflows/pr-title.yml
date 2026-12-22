@@ -1,0 +1,25 @@
+name: PR title
+
+# "edited" re-runs the check when the title is changed after the PR is opened.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  pr-title:
+    name: conventional title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the title prefix
+        # The title is passed through env so it is never run as shell code.
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^()]+\))?!?: .+'
+          if ! printf '%s\n' "$TITLE" | grep -qE "$pattern"; then
+            echo "::error title=Invalid PR title::Start the title with feat, fix, docs, style, refactor, perf, test, build, ci, chore or revert, then a colon and a space. Example: fix: guard calendar times"
+            exit 1
+          fi
