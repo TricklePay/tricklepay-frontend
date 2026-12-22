@@ -46,10 +46,10 @@ test("exports the filtered and searched dashboard rows as CSV", async ({ page })
   await incoming.getByRole("button", { name: "Export loaded incoming streams as CSV" }).click();
   const download = await downloadPromise;
 
-  expect(download.suggestedFilename()).toBe("tricklepay-incoming-streams.csv");
+  expect(download.suggestedFilename()).toMatch(/^tricklepay-incoming-streams-\d{4}-\d{2}-\d{2}\.csv$/);
   const csv = await readFile(await download.path(), "utf8");
   expect(csv.replace(/^\uFEFF/, "").split("\r\n")[0]).toBe(
-    "Stream ID,Status,Sender,Recipient,Token,Total Amount,Vested,Withdrawn,Withdrawable,Locked,Start Time (UTC),End Time (UTC),Cliff Time (UTC),Decimals",
+    "Stream ID,Status,Sender,Recipient,Token,Total Amount,Vested,Withdrawn,Withdrawable,Locked,Start Time (UTC),End Time (UTC),Cliff Time (UTC),Decimals,Token Symbol",
   );
   expect(csv).toContain("\r\nstream-cancel-match,cancelled,");
   expect(csv).not.toContain("stream-cancel-other");

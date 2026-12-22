@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useAccrual } from "@/hooks/use-accrual";
 import { parseHumanAmount, withdrawalAmountError } from "@/lib/amount";
-import { cancel, withdraw, withdrawAmount, confirmTransaction, TransactionTimeoutError } from "@/lib/contract";
+import { cancel, withdraw, withdrawAmount, withdrawTo, confirmTransaction, TransactionTimeoutError } from "@/lib/contract";
 import {
   TX_CONFIRMATION_TIMED_OUT_AGAIN_MESSAGE,
   TX_CONFIRMATION_TIMED_OUT_SUBMITTED_MESSAGE,
@@ -12,8 +12,10 @@ import {
   TX_FAILED_CONFIRM_MESSAGE,
   TX_FAILED_WITHDRAW_MESSAGE,
 } from "@/lib/contract-messages";
+import { config } from "@/lib/config";
 import { formatAmount } from "@/lib/format";
 import { DEFAULT_TOKEN_DECIMALS, getCachedTokenDecimals } from "@/lib/token-decimals";
+import { withdrawDestinationError } from "@/lib/withdraw-destination";
 import type { TxStage } from "@/types/contract";
 import type { StreamView } from "@/types/stream";
 
@@ -39,7 +41,10 @@ export interface StreamActionsState {
   lastTxHash: string | null;
   amountInput: string;
   amountError: string | null;
+  destinationInput: string;
+  destinationError: string | null;
   confirmingCancel: boolean;
+  changeDestination: (value: string) => void;
   changeAmount: (value: string) => void;
   blurAmount: () => void;
   setMaxAmount: () => void;
@@ -66,6 +71,8 @@ export function useStreamActions(
   const [error, setError] = useState<string | null>(null);
   const [amountInput, setAmountInput] = useState("");
   const [amountError, setAmountError] = useState<string | null>(null);
+  const [destinationInput, setDestinationInput] = useState("");
+  const [destinationError, setDestinationError] = useState<string | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [lastTxHash, setLastTxHash] = useState<string | null>(null);
   const accrual = useAccrual(stream);
@@ -118,6 +125,11 @@ export function useStreamActions(
     );
   }
 
+  function changeDestination(value: string) {
+    setDestinationInput(value);
+    setDestinationError(withdrawDestinationError(value, config.contractId));
+  }
+
   function blurAmount() {
     if (amountInput.trim()) {
       setAmountError(withdrawalAmountError(amountInput, accrual.withdrawable, decimals));
@@ -133,6 +145,10 @@ export function useStreamActions(
     if (busy !== null || !walletAddress) return;
     const amount = validateAmount();
     if (amount === null) return;
+    const destination = destinationInput.trim();
+    const destinationMessage = withdrawDestinationError(destination, config.contractId);
+    setDestinationError(destinationMessage);
+    if (destinationMessage !== null) return;
 
     setBusy("withdraw");
     setStage("preparing");
@@ -142,8 +158,10 @@ export function useStreamActions(
       const streamId = BigInt(stream.id);
       // Use the full-balance shortcut when the user hasn't changed the amount,
       // avoiding an unnecessary i128 argument on the common path.
-      const hash =
-        amount === accrual.withdrawable
+      // A destination always goes through withdraw_to, which takes an amount.
+      const hash = destination
+        ? await withdrawTo(walletAddress, streamId, destination, amount, (s) => setStage(s))
+        : amount === accrual.withdrawable
           ? await withdraw(walletAddress, streamId, (s) => setStage(s))
           : await withdrawAmount(walletAddress, streamId, amount, (s) => setStage(s));
       setLastTxHash(hash);
@@ -219,7 +237,10 @@ export function useStreamActions(
     lastTxHash,
     amountInput,
     amountError,
+    destinationInput,
+    destinationError,
     confirmingCancel,
+    changeDestination,
     changeAmount,
     blurAmount,
     setMaxAmount,
