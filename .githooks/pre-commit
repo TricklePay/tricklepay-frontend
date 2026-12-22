@@ -19,9 +19,13 @@ echo "Running pre-commit checks..."
 
 # 1. Run lint on staged files
 echo "→ Running lint on staged files..."
-npx eslint $STAGED_FILES
+npx eslint --max-warnings 0 $STAGED_FILES
 
-# 2. Run TypeScript type check
+# 2. Check the formatting of staged files
+echo "→ Checking formatting of staged files..."
+npx prettier --check $STAGED_FILES
+
+# 3. Run TypeScript type check
 echo "→ Running type check..."
 npm run typecheck
 

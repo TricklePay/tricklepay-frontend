@@ -1,7 +1,8 @@
 import type { JSX, FormEvent, ReactNode } from "react";
 
 import type { CreateFormErrors, CreateFormField, CreateFormRefs } from "@/hooks/use-create-stream-form";
-import { DURATION_UNITS, nowAsDatetimeLocal } from "@/lib/duration";
+import { isSelfRecipient } from "@/lib/create-stream-validation";
+import { DURATION_UNITS, isStartInPast, longDurationWarning, nowAsDatetimeLocal } from "@/lib/duration";
 import { formatTokenRate } from "@/lib/format";
 import { nativeAssetContractId } from "@/lib/native-asset";
 import { SCHEDULE_PRESETS } from "@/lib/schedule-presets";
@@ -58,6 +59,17 @@ function DateTimeField({
 }: FieldsProps & { name: "start" | "end" | "cliff"; label: string }) {
   const error = errors[name];
   const utc = formatUtcFromLocalInput(values[name]);
+  const pastStartHint = name === "start" && !error && isStartInPast(values[name]);
+  const longDuration = name === "end" && !error ? longDurationWarning(values.start, values.end) : null;
+
+  const describedBy = [
+    error ? `${name}-error` : null,
+    !error && utc ? `${name}-utc` : null,
+    pastStartHint ? `${name}-past-hint` : null,
+    longDuration ? `${name}-long-duration-hint` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <Field label={label} error={error} errorId={`${name}-error`}>
@@ -70,7 +82,7 @@ function DateTimeField({
           value={values[name]}
           onChange={(e) => onFieldChange(name, e.target.value)}
           aria-invalid={!!error}
-          aria-describedby={error ? `${name}-error` : utc ? `${name}-utc` : undefined}
+          aria-describedby={describedBy || undefined}
         />
         {name === "start" && (
           <button
@@ -86,6 +98,16 @@ function DateTimeField({
       {!error && utc && (
         <span id={`${name}-utc`} className="text-xs text-neutral-500">
           {utc}
+        </span>
+      )}
+      {pastStartHint && (
+        <span id="start-past-hint" className="text-xs text-amber-400">
+          This start is in the past — the elapsed time will vest and become withdrawable immediately once the stream is created.
+        </span>
+      )}
+      {longDuration && (
+        <span id={`${name}-long-duration-hint`} className="text-xs text-amber-400">
+          {longDuration}
         </span>
       )}
     </Field>
@@ -174,6 +196,7 @@ export function CreateStreamFields({
   onApplyPreset,
   rememberedToken,
   onClearRememberedToken,
+  walletAddress,
   feedback,
   submitting,
   submitDisabled,
@@ -187,6 +210,8 @@ export function CreateStreamFields({
   rememberedToken: string | null;
   /** Forgets the remembered token (see lib/last-token.ts). */
   onClearRememberedToken: () => void;
+  /** The connected wallet, or null if none — flags a recipient that matches it. */
+  walletAddress: string | null;
   /** Token decimal scale (defaults to 7). */
   tokenDecimals?: number;
   /** Visible notice when decimals could not be read and defaulted to 7. */
@@ -197,6 +222,7 @@ export function CreateStreamFields({
   onSubmit: (e: FormEvent) => void;
 }): JSX.Element {
   const { values, errors, refs, onFieldChange, tokenDecimals = 7, decimalsNotice } = fields;
+  const selfRecipient = isSelfRecipient(values.recipient, walletAddress);
 
 
   // Clearing the remembered token also empties the field when it is still
@@ -217,9 +243,19 @@ export function CreateStreamFields({
           value={values.recipient}
           onChange={(e) => onFieldChange("recipient", e.target.value)}
           placeholder="G... or C..."
+          spellCheck={false}
+          autoCapitalize="off"
+          autoComplete="off"
           aria-invalid={!!errors.recipient}
-          aria-describedby={errors.recipient ? "recipient-error" : undefined}
+          aria-describedby={
+            errors.recipient ? "recipient-error" : selfRecipient ? "recipient-self-hint" : undefined
+          }
         />
+        {!errors.recipient && selfRecipient && (
+          <span id="recipient-self-hint" className="text-xs text-amber-400">
+            You are streaming to yourself.
+          </span>
+        )}
       </Field>
       <Field label="Token contract id" error={errors.token} errorId="token-error">
         <div className="flex gap-2">
@@ -230,6 +266,9 @@ export function CreateStreamFields({
             value={values.token}
             onChange={(e) => onFieldChange("token", e.target.value)}
             placeholder="C..."
+            spellCheck={false}
+            autoCapitalize="off"
+            autoComplete="off"
             aria-invalid={!!errors.token}
             aria-describedby={errors.token ? "token-error" : undefined}
           />

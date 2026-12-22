@@ -1,0 +1,33 @@
+name: Audit
+
+on:
+  pull_request:
+  schedule:
+    - cron: "0 7 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts
+
+      - name: Audit production dependencies for known advisories
+        run: npm audit --omit=dev --audit-level=high
+
+      # Runs even if the advisory audit failed, so both results are visible.
+      - name: Verify registry signatures
+        if: success() || failure()
+        run: npm audit signatures

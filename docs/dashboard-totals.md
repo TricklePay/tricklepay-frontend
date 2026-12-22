@@ -17,13 +17,21 @@ visible count equals the total.
 
 ## Total across visible streams
 
-Below each section header the dashboard shows a labelled `Total:` line (with the
-accessible label "Total across visible streams"). It sums `totalAmount` over the
+Below each section header the dashboard shows a labelled "Total streamed (sum of
+stream amounts):" line (read by screen readers as "Total streamed, the sum of
+stream amounts across visible streams"). It is not a balance: it is not what can
+be withdrawn or what is left. It sums `totalAmount` over the
 streams currently shown in that section, grouped by token, using
 `formatStreamsTotal` from `lib/stream-total.ts` (for example `3.5 USDC`, or
 `0` when nothing is shown). Because the status filter narrows the streams
 returned by the backend, the total follows the active filter. It is hidden while
 the section is loading.
+
+The Incoming section also shows "Total withdrawable (sum of withdrawable
+amounts):", the sum of `withdrawable` over the same visible streams, grouped by
+token (for example `3.5 USDC, 2 XLM`, or `0` when nothing can be withdrawn
+yet). It uses `formatStreamsTotal(streams, "withdrawable")`, so it follows the
+status filter, the token filter and the search exactly like the total above.
 
 ## How totals are computed
 

@@ -6,6 +6,8 @@ import {
   DURATION_UNITS,
   durationFieldError,
   isDurationUnit,
+  isStartInPast,
+  longDurationWarning,
   nowAsDatetimeLocal,
 } from "./duration";
 
@@ -120,6 +122,58 @@ describe("deriveDuration", () => {
     });
   });
 
+  describe("with the previous unit as a preference", () => {
+    it("switches from days to years when the end is exactly a year later", () => {
+      expect(deriveDuration(START, "2027-08-27T10:00", "days")).toEqual({
+        amount: "1",
+        unit: "years",
+      });
+    });
+
+    it("switches from days to months when the end is exactly some months later", () => {
+      expect(deriveDuration(START, "2026-11-27T10:00", "days")).toEqual({
+        amount: "3",
+        unit: "months",
+      });
+    });
+
+    it("switches from weeks to days when the span is no longer whole weeks", () => {
+      expect(deriveDuration(START, "2026-09-06T10:00", "weeks")).toEqual({
+        amount: "10",
+        unit: "days",
+      });
+    });
+
+    it("keeps days over weeks for a span that is exact in both", () => {
+      expect(deriveDuration(START, "2026-09-03T10:00", "days")).toEqual({
+        amount: "7",
+        unit: "days",
+      });
+    });
+
+    it("keeps weeks over days for a span that is exact in both", () => {
+      expect(deriveDuration(START, "2026-09-03T10:00", "weeks")).toEqual({
+        amount: "1",
+        unit: "weeks",
+      });
+    });
+
+    it("does not let a weeks preference hide an exact month", () => {
+      // 2026-02-01 to 2026-03-01 is both 4 weeks and exactly 1 month.
+      expect(deriveDuration("2026-02-01T10:00", "2026-03-01T10:00", "weeks")).toEqual({
+        amount: "1",
+        unit: "months",
+      });
+    });
+
+    it("does not let a months preference hide an exact year", () => {
+      expect(deriveDuration(START, "2027-08-27T10:00", "months")).toEqual({
+        amount: "1",
+        unit: "years",
+      });
+    });
+  });
+
   it("returns null when end is equal to or before start", () => {
     expect(deriveDuration(START, START)).toBeNull();
     expect(deriveDuration(START, "2026-08-26T10:00")).toBeNull();
@@ -151,5 +205,81 @@ describe("nowAsDatetimeLocal", () => {
     // of runs; allow either the same minute or the one right after it so the
     // test isn't flaky on the rare run that straddles a minute boundary.
     expect([expected, nowAsDatetimeLocal(new Date(now.getTime() + 60_000))]).toContain(before);
+  });
+});
+
+describe("isStartInPast", () => {
+  const now = new Date(2026, 7, 27, 12, 0, 0);
+
+  it("is true for a start before now", () => {
+    expect(isStartInPast("2026-08-26T12:00", now)).toBe(true);
+  });
+
+  it("is false for a start after now", () => {
+    expect(isStartInPast("2026-08-28T12:00", now)).toBe(false);
+  });
+
+  it("is false for a start equal to now", () => {
+    expect(isStartInPast(nowAsDatetimeLocal(now), now)).toBe(false);
+  });
+
+  it("is false for an empty value — nothing entered yet is not 'in the past'", () => {
+    expect(isStartInPast("", now)).toBe(false);
+  });
+
+  it("is false for an unparseable value", () => {
+    expect(isStartInPast("not-a-date", now)).toBe(false);
+  });
+
+  it("defaults to the current instant when none is given", () => {
+    expect(isStartInPast("2020-01-01T00:00")).toBe(true);
+  });
+});
+
+describe("longDurationWarning", () => {
+  const START = "2026-08-27T10:00";
+
+  it("is null at exactly ten years — the threshold itself is not 'more than'", () => {
+    expect(longDurationWarning(START, "2036-08-27T10:00")).toBeNull();
+  });
+
+  it("warns one day past the ten-year threshold, naming the duration", () => {
+    const warning = longDurationWarning(START, "2036-08-28T10:00");
+    expect(warning).toMatch(/more than ten years/);
+    expect(warning).toMatch(/\d+ (days?|weeks?)/);
+  });
+
+  it("names an exact-year span in years, not days — the mistyped-year case", () => {
+    // Same month/day/time, only the year digit changed: exactly what someone
+    // fat-fingering "2062" for "2026" would produce.
+    expect(longDurationWarning(START, "2062-08-27T10:00")).toBe(
+      "This stream will run for 36 years — more than ten years. Double-check the end date.",
+    );
+  });
+
+  it("is null for a duration under ten years", () => {
+    expect(longDurationWarning(START, "2030-08-27T10:00")).toBeNull();
+  });
+
+  it("is null when start or end is missing", () => {
+    expect(longDurationWarning("", "2062-08-27T10:00")).toBeNull();
+    expect(longDurationWarning(START, "")).toBeNull();
+  });
+
+  it("is null when end is not after start", () => {
+    expect(longDurationWarning(START, START)).toBeNull();
+    expect(longDurationWarning(START, "2020-01-01T00:00")).toBeNull();
+  });
+
+  it("is null for an unparseable value", () => {
+    expect(longDurationWarning("not-a-date", "2062-08-27T10:00")).toBeNull();
+    expect(longDurationWarning(START, "not-a-date")).toBeNull();
+  });
+
+  it("accounts for leap years rather than using a fixed day count", () => {
+    // 2028 and 2032 are both leap years within this ten-year span, so a fixed
+    // 3650-day threshold would fire a couple of days early.
+    const tenCalendarYearsLater = "2036-08-27T10:00";
+    expect(longDurationWarning(START, tenCalendarYearsLater)).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ This document lists what is stored, how to clear it, and the privacy posture.
 
 ## What is stored
 
-Four pieces of state are persisted, all under keys prefixed `trickle` or
+Seven pieces of state are persisted, all under keys prefixed `trickle` or
 `tricklepay`:
 
 ### 1. Theme preference
@@ -35,6 +35,9 @@ Four pieces of state are persisted, all under keys prefixed `trickle` or
 - **Cleared by:** clicking the "Clear" button (removes the query parameter),
   or navigating to the dashboard without a `?filter=` parameter
 - **Fallback:** "All" — every stream regardless of status
+
+The dashboard token filter works the same way: `?token=<contract id>`, set by
+`app/page.tsx`, `setTokenFilter()`, with no parameter meaning "All tokens".
 
 The filter is **not** stored across browser sessions. Closing the tab or typing
 the root URL clears it.
@@ -86,12 +89,52 @@ empty form. **Invalid values are never stored** — `writeLastToken` ignores
 anything that is not a valid contract address, and `readLastToken` ignores an
 invalid value already in storage.
 
+### 5. Address labels
+
+- **Key:** `tricklepay-address-labels`
+- **Value:** A JSON object mapping a Stellar address to a label of up to 40
+  characters, for example `{"GAAZ...CWN7":"Payroll"}`
+- **Set by:** `lib/address-labels.ts`, `setAddressLabel()`, from the Add label /
+  Edit label controls beside the From and To addresses on the stream page
+- **Read by:** `components/address-label.tsx`, which shows the label beside the
+  truncated address in the stream page, cards and table (the full address stays
+  in the tooltip)
+- **Cleared by:** the **Remove label** control on the stream page, saving an
+  empty label, or clearing browser data
+- **Fallback:** If absent or corrupt, no labels are shown
+
+Labels are stored only in the browser and are not sent to the backend.
+
+### 6. Dashboard page size
+
+- **Key:** `tricklepay-page-size`
+- **Value:** One of `"10"`, `"25"`, `"50"` or `"100"`, stored as a plain string
+- **Set by:** `lib/page-size.ts`, `writePageSize()`, when the user changes the
+  page size selector on the dashboard
+- **Read by:** `lib/page-size.ts`, `readPageSize()`, used as the `limit` of the
+  streams request in `hooks/use-stream-page.ts`
+- **Cleared by:** clearing browser data, or `localStorage.removeItem("tricklepay-page-size")`
+- **Fallback:** If absent or not one of the four sizes, the page size is 25
+
+### 7. Withdrawal notification opt-in
+
+- **Key:** `tricklepay-withdraw-notify:<stream id>`, one key per stream
+- **Value:** `"1"` while notifications are on; the key is removed when they are
+  turned off
+- **Set by:** `lib/withdrawal-notify.ts`, `writeNotifyOptIn()`, from the
+  notification checkbox on the stream page
+- **Read by:** `lib/withdrawal-notify.ts`, `readNotifyOptIn()`
+- **Cleared by:** unticking the checkbox, or clearing browser data
+- **Fallback:** If absent, no notification is raised for that stream
+
+Both are kept only in the browser and are not sent to the backend.
+
 ## Example stored values
 
 Open the browser devtools console and run:
 
 ```js
-// View all four items
+// View stored items
 localStorage.getItem("trickle-theme");
 // → "dark" or "light" or null
 
@@ -101,6 +144,13 @@ localStorage.getItem("tricklepay-create-form-draft");
 
 localStorage.getItem("tricklepay-last-token");
 // → "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM" or null
+
+localStorage.getItem("tricklepay-page-size");
+// → "10", "25", "50", "100" or null
+
+// One key per stream, with the stream id after the colon
+localStorage.getItem("tricklepay-withdraw-notify:12");
+// → "1" or null
 
 // The filter is in the URL, not localStorage
 new URLSearchParams(window.location.search).get("filter");
@@ -123,6 +173,12 @@ Open the browser devtools console on the TricklePay page and run:
 localStorage.removeItem("trickle-theme");
 localStorage.removeItem("tricklepay-create-form-draft");
 localStorage.removeItem("tricklepay-last-token");
+localStorage.removeItem("tricklepay-address-labels");
+localStorage.removeItem("tricklepay-page-size");
+// Withdrawal notification flags: one key per stream.
+Object.keys(localStorage)
+  .filter((key) => key.startsWith("tricklepay-withdraw-notify:"))
+  .forEach((key) => localStorage.removeItem(key));
 ```
 
 Reload the page. The theme will revert to the OS preference and the create form
@@ -146,6 +202,15 @@ remembered. Or run in the devtools console:
 localStorage.removeItem("tricklepay-last-token");
 ```
 
+### Clear everything TricklePay stores with one button
+
+The footer has a **Clear data stored in this browser** button. It lists what it
+will remove and asks for confirmation. It then removes every key that starts
+with `trickle` from local and session storage: the keys in this document, plus
+the withdrawal notification settings, the streams per page choice, the wallet
+disconnect choice and short-lived page notes. Keys without that prefix are not
+touched. The code is in `lib/browser-data.ts`.
+
 ### Reset the status filter
 
 Click the **Clear** button next to the filter chips on the dashboard, or navigate
@@ -153,7 +218,7 @@ to the root URL (`/`) without a `?filter=` parameter.
 
 ## Privacy and data transmission
 
-- **Nothing is sent anywhere.** The four persisted items are stored in the
+- **Nothing is sent anywhere.** The persisted items are stored in the
   browser's `localStorage` only. They are never transmitted to the backend, the
   RPC endpoint, or any third-party service.
 - **No tracking or analytics.** The frontend does not include any analytics
@@ -171,6 +236,9 @@ to the root URL (`/`) without a `?filter=` parameter.
   is kept under `tricklepay-last-token` to prefill the next form. It is a public
   contract id, readable by any script on the same origin but not sent to the
   backend or logged.
+- **The page size and notification opt-ins are stored locally.** The page size
+  is a number, and each opt-in key holds a stream id and `1`. Both stay in
+  `localStorage` and are never sent to the backend or logged.
 
 ## Implementation references
 
@@ -186,12 +254,16 @@ to the root URL (`/`) without a `?filter=` parameter.
 | Remembered token read/write/clear | `lib/last-token.ts` | `readLastToken()`, `writeLastToken()`, `clearLastToken()` |
 | Remembered token prefill/save | `hooks/use-create-stream-form.ts` | `useState` initialiser, `handleSubmit` |
 | Remembered token clear control | `components/create-stream-fields.tsx` | "Clear saved token" button |
+| Address labels | `lib/address-labels.ts` | `ADDRESS_LABELS_STORAGE_KEY`, `setAddressLabel()` |
+| Page size | `lib/page-size.ts` | `PAGE_SIZE_STORAGE_KEY`, `readPageSize()`, `writePageSize()` |
+| Withdrawal notification opt-in | `lib/withdrawal-notify.ts` | `notifyStorageKey()`, `readNotifyOptIn()`, `writeNotifyOptIn()` |
 | Filter URL parameter | `app/page.tsx` | `useSearchParams()`, `setFilter()` |
 
 ## Summary
 
-The TricklePay frontend stores a theme choice, a create-stream form draft, and
-the last token used in `localStorage`, and a status filter in the URL query
+The TricklePay frontend stores a theme choice, a create-stream form draft, the
+last token used, address labels, the streams per page choice and per stream
+notification opt-ins in `localStorage`, and a status filter in the URL query
 string. None of this data is transmitted to any server. Users can clear it at any
 time through the browser's data management UI, the devtools console, the in-app
 "Discard draft" control, or the "Clear saved token" control beside the token

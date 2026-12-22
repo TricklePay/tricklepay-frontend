@@ -11,8 +11,10 @@
 // row opened in any spreadsheet, in any timezone, reads the same instant.
 
 import { formatAmount } from "@/lib/format";
-import { formatUtcFromUnixSeconds } from "@/lib/timezone";
-import type { StreamView } from "@/types/stream";
+import { formatUtcFromUnixSeconds, isBeyondDateRange } from "@/lib/timezone";
+import { getCachedTokenDecimals } from "@/lib/token-decimals";
+import { getCachedTokenMetadata, KNOWN_TOKEN_METADATA } from "@/lib/token-metadata";
+import type { StreamEvent, StreamView } from "@/types/stream";
 
 const CSV_COLUMNS = [
   "Stream ID",
@@ -28,6 +30,8 @@ const CSV_COLUMNS = [
   "Start Time (UTC)",
   "End Time (UTC)",
   "Cliff Time (UTC)",
+  "Decimals",
+  "Token Symbol",
 ] as const;
 
 /**
@@ -49,21 +53,36 @@ export function escapeCsvField(value: string): string {
   return value;
 }
 
+// A time no Date can hold is written as its raw seconds, so no data is lost.
+function csvTime(unixSeconds: string): string {
+  return isBeyondDateRange(unixSeconds) ? unixSeconds : formatUtcFromUnixSeconds(unixSeconds);
+}
+
+// The symbol when it is known (cached or built in), otherwise an empty cell.
+function tokenSymbol(token: string): string {
+  const address = token.trim();
+  return (getCachedTokenMetadata(address) ?? KNOWN_TOKEN_METADATA[address])?.symbol ?? "";
+}
+
 function streamRow(stream: StreamView): string[] {
+  // falls back to 7 until the token's decimals have been read
+  const decimals = getCachedTokenDecimals(stream.token) ?? 7;
   return [
     stream.id,
     stream.status,
     stream.sender,
     stream.recipient,
     stream.token,
-    formatAmount(stream.totalAmount),
-    formatAmount(stream.vested),
-    formatAmount(stream.withdrawn),
-    formatAmount(stream.withdrawable),
-    formatAmount(stream.locked),
-    formatUtcFromUnixSeconds(stream.startTime),
-    formatUtcFromUnixSeconds(stream.endTime),
-    formatUtcFromUnixSeconds(stream.cliffTime),
+    formatAmount(stream.totalAmount, decimals),
+    formatAmount(stream.vested, decimals),
+    formatAmount(stream.withdrawn, decimals),
+    formatAmount(stream.withdrawable, decimals),
+    formatAmount(stream.locked, decimals),
+    csvTime(stream.startTime),
+    csvTime(stream.endTime),
+    csvTime(stream.cliffTime),
+    String(decimals),
+    tokenSymbol(stream.token),
   ];
 }
 
@@ -76,5 +95,68 @@ function streamRow(stream: StreamView): string[] {
  */
 export function streamsToCsv(streams: StreamView[]): string {
   const rows = [[...CSV_COLUMNS], ...streams.map(streamRow)];
+  return rows.map((row) => row.map(escapeCsvField).join(",")).join("\r\n") + "\r\n";
+}
+
+const EVENT_CSV_COLUMNS = [
+  "Event ID",
+  "Kind",
+  "Stream ID",
+  "Ledger",
+  "Time (UTC)",
+  "Transaction Hash",
+  "Token",
+  "Amount",
+  "Recipient Amount",
+  "Sender Refund",
+  "Running Withdrawn Total",
+] as const;
+
+function eventRow(
+  event: StreamEvent,
+  streamToken: string,
+  decimals: number,
+  runningWithdrawnTotal: string = "",
+): string[] {
+  const exact = (raw?: string | null) => (raw != null ? formatAmount(raw, decimals) : "");
+  return [
+    event.eventId,
+    event.kind,
+    event.streamId,
+    String(event.ledger),
+    event.closedAt != null ? csvTime(event.closedAt) : "",
+    event.txHash,
+    event.token ?? streamToken,
+    // A created event carries totalAmount, a withdrawn event carries amount.
+    // A top-up carries both; its amount is what was added.
+    exact(event.kind === "topped_up" ? event.amount : (event.totalAmount ?? event.amount)),
+    exact(event.recipientAmount),
+    exact(event.senderRefund),
+    runningWithdrawnTotal,
+  ];
+}
+
+/**
+ * Builds a CSV document for a stream's event history, in the order given. Amounts
+ * go through formatAmount with the token's decimals (BigInt math, never a float).
+ * Same RFC 4180 escaping and CRLF line endings as streamsToCsv.
+ */
+export function eventsToCsv(
+  events: StreamEvent[],
+  streamToken: string,
+  decimals: number = 7,
+): string {
+  let cumulative = 0n;
+  const rows = [
+    [...EVENT_CSV_COLUMNS],
+    ...events.map((e) => {
+      let running = "";
+      if (e.kind === "withdrawn" && e.amount != null) {
+        cumulative += BigInt(e.amount);
+        running = formatAmount(cumulative.toString(), decimals);
+      }
+      return eventRow(e, streamToken, decimals, running);
+    }),
+  ];
   return rows.map((row) => row.map(escapeCsvField).join(",")).join("\r\n") + "\r\n";
 }

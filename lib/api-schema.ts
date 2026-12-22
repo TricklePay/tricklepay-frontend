@@ -8,16 +8,32 @@
 // Validating at the boundary turns both into one actionable error naming the
 // offending field.
 //
-// Validation asserts, it does not normalise: the payload is returned exactly
-// as it arrived so nothing downstream has to care that it passed through here.
+// Validation preserves supported payloads as received. Unknown stream event
+// kinds are omitted so newer backend events cannot hide the whole history.
 
-import type { StreamListResponse, StreamStatus, StreamView } from "@/types/stream";
+import type {
+  AccountSideSummary,
+  AccountSummary,
+  StreamEvent,
+  StreamEventKind,
+  StreamListResponse,
+  StreamStatus,
+  StreamView,
+} from "@/types/stream";
 
 const STREAM_STATUSES: readonly StreamStatus[] = [
   "pending",
   "streaming",
   "completed",
   "cancelled",
+];
+
+const STREAM_EVENT_KINDS: readonly StreamEventKind[] = [
+  "created",
+  "withdrawn",
+  "cancelled",
+  "topped_up",
+  "recipient_transferred",
 ];
 
 /**
@@ -103,6 +119,11 @@ export function parseStreamView(value: unknown, path = "response"): StreamView {
     requireIntegerString(value, key, path);
   }
 
+  // Older rows have no creation time, so a missing or null value is accepted.
+  if (value.chainCreatedAt !== undefined && value.chainCreatedAt !== null) {
+    requireIntegerString(value, "chainCreatedAt", path);
+  }
+
   const status = value.status;
   if (typeof status !== "string" || !STREAM_STATUSES.includes(status as StreamStatus)) {
     fail(`${path}.status`, `must be one of ${STREAM_STATUSES.join(", ")}`, status);
@@ -152,4 +173,97 @@ export function parseStreamListResponse(value: unknown): StreamListResponse {
   if (value.offset !== undefined) requireCount(value, "offset");
 
   return value as unknown as StreamListResponse;
+}
+
+/**
+ * Validates one stream event object against the `StreamEvent` contract.
+ */
+export function parseStreamEvent(value: unknown, path = "response"): StreamEvent {
+  if (!isRecord(value)) fail(path, "must be an object", value);
+
+  requireString(value, "eventId", path);
+
+  const kind = value.kind;
+  if (typeof kind !== "string" || !STREAM_EVENT_KINDS.includes(kind as StreamEventKind)) {
+    fail(`${path}.kind`, `must be one of ${STREAM_EVENT_KINDS.join(", ")}`, kind);
+  }
+
+  requireString(value, "streamId", path);
+
+  const ledger = value.ledger;
+  if (typeof ledger !== "number" || !Number.isInteger(ledger) || ledger < 0) {
+    fail(`${path}.ledger`, "must be a non-negative integer", ledger);
+  }
+
+  requireString(value, "txHash", path);
+
+  for (const key of ["sender", "recipient", "token"]) {
+    const field = value[key];
+    if (field !== undefined && field !== null && typeof field !== "string") {
+      fail(`${path}.${key}`, "must be a string or null", field);
+    }
+  }
+
+  for (const key of [
+    "totalAmount",
+    "amount",
+    "recipientAmount",
+    "senderRefund",
+    "startTime",
+    "endTime",
+    "cliffTime",
+    "closedAt",
+  ]) {
+    const field = value[key];
+    if (field !== undefined && field !== null) {
+      requireIntegerString(value, key, path);
+    }
+  }
+
+  return value as unknown as StreamEvent;
+}
+
+/**
+ * Validates a `GET /streams/:id/events` response array, omitting events with
+ * unknown string kinds while validating every supported event.
+ */
+export function parseStreamEvents(value: unknown): StreamEvent[] {
+  if (!Array.isArray(value)) fail("response", "must be an array", value);
+  return value.filter((event, index) => {
+    if (
+      isRecord(event) &&
+      typeof event.kind === "string" &&
+      !STREAM_EVENT_KINDS.includes(event.kind as StreamEventKind)
+    ) {
+      return false;
+    }
+
+    parseStreamEvent(event, `response[${index}]`);
+    return true;
+  }) as StreamEvent[];
+}
+
+function parseAccountSide(value: unknown, path: string): AccountSideSummary {
+  if (!isRecord(value)) fail(path, "must be an object", value);
+
+  const count = value.count;
+  if (typeof count !== "number" || !Number.isInteger(count) || count < 0) {
+    fail(`${path}.count`, "must be a non-negative integer", count);
+  }
+  for (const key of ["totalAmount", "withdrawn", "vested", "withdrawable"]) {
+    requireIntegerString(value, key, path);
+  }
+
+  return value as unknown as AccountSideSummary;
+}
+
+/**
+ * Validates a `GET /accounts/:address/summary` response: an incoming and an
+ * outgoing side, each with a stream count and exact amount totals.
+ */
+export function parseAccountSummary(value: unknown): AccountSummary {
+  if (!isRecord(value)) fail("response", "must be an object", value);
+  parseAccountSide(value.incoming, "response.incoming");
+  parseAccountSide(value.outgoing, "response.outgoing");
+  return value as unknown as AccountSummary;
 }

@@ -3,23 +3,30 @@
 import { useRouter } from "next/navigation";
 import { type JSX, type ReactNode, useEffect, useRef, useState } from "react";
 
+import { AddressWithLabel } from "@/components/address-label";
 import { CopyButton, ShareLinkButton } from "@/components/copy-button";
 import { DuplicateStreamButton } from "@/components/duplicate-stream-button";
 import { ProgressBar } from "@/components/progress-bar";
 import { StreamActions } from "@/components/stream-actions";
+import { StreamEventHistory } from "@/components/stream-event-history";
 import { StreamStatusBadge } from "@/components/stream-status-badge";
-import { TokenDisplay } from "@/components/token-display";
+import { TokenExplorerLink } from "@/components/token-explorer-link";
 import { VestingCurve } from "@/components/vesting-curve";
 import { VestingProjection } from "@/components/vesting-projection";
 import { useWallet } from "@/components/wallet-provider";
+import { WithdrawalNotifyToggle } from "@/components/withdrawal-notify-toggle";
 import { useAccrual } from "@/hooks/use-accrual";
 import { useNow } from "@/hooks/use-now";
-import { formatTokenAmount, truncateAddress } from "@/lib/format";
+import { useTokenDecimals } from "@/hooks/use-token-decimals";
+import { OUTLINE_BUTTON } from "@/lib/button-classes";
+import { downloadIcs, streamToIcs } from "@/lib/calendar";
+import { formatTime, formatTokenAmount } from "@/lib/format";
 import { formatSchedule, NO_CLIFF_LABEL } from "@/lib/schedule";
-import { setSessionItem } from "@/lib/scroll";
-import { resolvedTimeZoneLabel } from "@/lib/timezone";
+import { navigateBack } from "@/lib/scroll";
+import { isStreamRecipient, isStreamSender } from "@/lib/stream-role";
+import { isBeyondDateRange, resolvedTimeZoneLabel } from "@/lib/timezone";
 import { cliffPositionBps } from "@/lib/vesting";
-import type { StreamView } from "@/types/stream";
+import type { StreamEvent, StreamView } from "@/types/stream";
 
 // Announce balance to assistive technology at most once per this interval.
 // Frequent ticks would flood screen reader queues; 10 s is responsive enough.
@@ -60,7 +67,24 @@ function Field({
   );
 }
 
-export function StreamDetail({ stream, onComplete }: { stream: StreamView; onComplete: () => void }): JSX.Element {
+export interface StreamDetailProps {
+  stream: StreamView;
+  onComplete: () => void;
+  events?: StreamEvent[];
+  eventsLoading?: boolean;
+  eventsError?: string | null;
+  onRetryEvents?: () => void;
+}
+
+export function StreamDetail({
+  stream,
+  onComplete,
+  events = [],
+  eventsLoading = false,
+  eventsError = null,
+  onRetryEvents,
+}: StreamDetailProps): JSX.Element {
+  useTokenDecimals([stream.token]);
   const router = useRouter();
   const accrual = useAccrual(stream);
   const wallet = useWallet();
@@ -96,16 +120,13 @@ export function StreamDetail({ stream, onComplete }: { stream: StreamView; onCom
       <div className="mb-3 flex items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => {
-            setSessionItem("tricklepay:from_stream_detail", "true");
-            router.back();
-          }}
+          onClick={() => navigateBack(router)}
           className="inline-flex items-center min-h-[44px] px-2 py-2 text-xs text-neutral-500 hover:text-neutral-300"
         >
           &larr; Back
         </button>
         <div className="flex items-center gap-2">
-          {wallet.address === stream.sender && (
+          {isStreamSender(stream, wallet.address) && (
             <DuplicateStreamButton stream={stream} />
           )}
           <ShareLinkButton
@@ -181,14 +202,15 @@ export function StreamDetail({ stream, onComplete }: { stream: StreamView; onCom
 
       <VestingCurve stream={stream} />
 
-      <dl className="grid grid-cols-2 gap-4 text-sm">        <Field label="From" value={truncateAddress(stream.sender)} mono copyValue={stream.sender} />
-        <Field label="To" value={truncateAddress(stream.recipient)} mono copyValue={stream.recipient} />
-        <Field label="Token" value={<TokenDisplay token={stream.token} />} mono copyValue={stream.token} />
+      <dl className="grid grid-cols-2 gap-4 text-sm">        <Field label="From" value={<AddressWithLabel address={stream.sender} editable />} mono copyValue={stream.sender} />
+        <Field label="To" value={<AddressWithLabel address={stream.recipient} editable />} mono copyValue={stream.recipient} />
+        <Field label="Token" value={<TokenExplorerLink token={stream.token} />} mono copyValue={stream.token} />
         <Field label="Withdrawn" value={formatTokenAmount(stream.withdrawn, stream.token)} />
         <Field
           label={stream.status === "cancelled" ? "Returned to sender" : "Locked"}
           value={formatTokenAmount(stream.locked, stream.token)}
         />
+        {stream.chainCreatedAt && <Field label="Created" value={formatTime(stream.chainCreatedAt)} />}
         <Field
           label="Start"
           value={schedule.start.local}
@@ -212,8 +234,35 @@ export function StreamDetail({ stream, onComplete }: { stream: StreamView; onCom
         Times above are shown in your local timezone —{" "}
         <span className="text-neutral-400">{resolvedTimeZoneLabel()}</span>.
       </p>
+      <button
+        type="button"
+        onClick={() => downloadIcs(`stream-${stream.id}.ics`, streamToIcs(stream))}
+        // streamToIcs throws CalendarTimeRangeError for such a stream.
+        disabled={isBeyondDateRange(stream.endTime)}
+        aria-describedby={isBeyondDateRange(stream.endTime) ? "calendar-unavailable" : undefined}
+        className={`${OUTLINE_BUTTON} mt-3 text-neutral-400 hover:border-neutral-500 hover:text-neutral-200 disabled:cursor-not-allowed disabled:opacity-50`}
+      >
+        Add to calendar
+      </button>
+      {isBeyondDateRange(stream.endTime) && (
+        <p id="calendar-unavailable" className="mt-1 text-xs text-neutral-500">
+          This stream ends too far in the future to add to a calendar.
+        </p>
+      )}
+      {isStreamRecipient(stream, wallet.address) &&
+        (stream.status === "streaming" || stream.status === "pending") && (
+          <WithdrawalNotifyToggle stream={stream} withdrawable={accrual.withdrawable} />
+        )}
 
       <VestingProjection stream={stream} />
+
+      <StreamEventHistory
+        events={events}
+        token={stream.token}
+        loading={eventsLoading}
+        error={eventsError}
+        onRetry={onRetryEvents}
+      />
 
       <StreamActions stream={stream} walletAddress={wallet.address} onComplete={onComplete} />
     </main>

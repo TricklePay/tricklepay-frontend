@@ -109,6 +109,10 @@ tricklepay-frontend/
 
 ## 🎨 Development Guidelines & Coding Standards
 
+Read the [component conventions](docs/component-conventions.md) for component,
+page, and data-hook boundaries, and the [hook conventions](docs/hook-conventions.md)
+for naming, return shapes, derived state, and effect cleanup.
+
 1. **TypeScript Strictness**:
    - Always export interface definitions for component props and domain models.
    - Avoid using `any`; specify exact types or use `unknown` with type guards.
@@ -214,7 +218,7 @@ To keep presentation copy easy to review and maintain, user-facing strings are k
 We maintain thorough unit test coverage and end-to-end visual smoke tests.
 
 ### 1. Running Unit Tests (Vitest)
-Unit tests cover pure functions in `lib/` and UI component flows in `components/`:
+Unit tests cover `lib/`, `components/`, `hooks/`, `app/`, `scripts/`, and the root `middleware.ts`:
 ```bash
 npm test
 ```
@@ -288,8 +292,10 @@ npm run setup-hooks
 ```
 
 #### What It Runs
-- **Lint**: Runs `eslint` on staged TypeScript and JavaScript files (`.ts`, `.tsx`, `.js`, `.mjs`).
+- **Lint**: Runs `eslint --max-warnings 0` on staged TypeScript and JavaScript files (`.ts`, `.tsx`, `.js`, `.mjs`) — lint warnings fail the check.
 - **Typecheck**: Runs `npm run typecheck` (`tsc --noEmit`) to verify project types.
+
+For the full suite (including unit tests and production build) before pushing, run `npm run check`.
 
 #### Bypassing the Hook
 If you knowingly need to bypass the pre-commit checks (e.g. for temporary work-in-progress commits):
@@ -315,8 +321,22 @@ If you knowingly need to bypass the pre-commit checks (e.g. for temporary work-i
    ```bash
    npm run check
    ```
-   This runs `lint`, `typecheck`, `test`, and `build` in order and stops at the
-   first failure. You can still run any of them individually while iterating.
+   This runs `lint`, `typecheck`, `test`, `build`, and `budget` in order and stops at the
+   first failure. You can still run any of them individually while iterating
+   (for example, `npm run lint` — note that lint warnings fail the build via
+   `--max-warnings 0`).
+   Run `npm run format` to format files with Prettier, and `npm run format:check` to
+   check them.
+   CI runs lint, typecheck, test and build as separate steps. It does not run
+   `npm run budget` yet, so run `npm run check` locally before pushing.
+
+   **Bundle Size Budget (`npm run budget`)**:
+   - Limits for first-load JS (gzip level 9, in bytes) per route live in `bundle-budget.json`.
+   - `npm run budget` reads `.next/app-build-manifest.json` after `npm run build` and fails if any budgeted route exceeds its limit. There is no override flag or environment variable; raising a budget requires a deliberate edit to `bundle-budget.json`, and the PR must explain why.
+   - Use `npm run analyze` to inspect *what* is large in `.next/analyze/`; `npm run budget` enforces *when* first-load JS grows past the limit.
+   - **Measure and set a baseline:** run `npm run build` (with `NEXT_PUBLIC_CONTRACT_ID` set), then `npm run budget`. Each route prints a `PASS` or `FAIL` line with its measured size in bytes. Copy that number into `baselineBytes` for the route and set `limitBytes` about 10% above it. The shipped values come from a CI build log; re-measure after a large dependency or route change.
+   - **Over the limit:** the check prints `FAIL <route>` with the bytes over budget and exits with code 1. Run `npm run analyze` to find the chunk that grew, then remove it or lazy load it (a new dependency is the usual cause). Raise `limitBytes` only when the growth is intended, and explain why in the PR description.
+   - **In CI:** until CI runs `npm run budget`, a failing budget is only caught locally. Once it runs there, it reads the same `bundle-budget.json`, so the steps above apply unchanged.
 
 3. **Commit Message Format**:
    Use conventional commits:

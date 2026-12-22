@@ -2,7 +2,7 @@ import { Contract, Keypair, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { invoke } from "@/lib/contract-invoke";
-import { cancel, createStream, topupStream, withdraw, withdrawAmount } from "@/lib/contract-operations";
+import { cancel, createStream, createStreams, topupStream, withdraw, withdrawAmount } from "@/lib/contract-operations";
 
 vi.mock("@/lib/contract-invoke", () => ({ invoke: vi.fn() }));
 vi.mock("@/lib/contract-network", () => ({ server: vi.fn(() => ({})) }));
@@ -138,5 +138,33 @@ describe("contract operations", () => {
     expect(scvTypes(args)).toEqual(["scvU64", "scvI128"]);
     expect(scValToNative(args[0])).toBe(4n);
     expect(scValToNative(args[1])).toBe(500n);
+  });
+});
+
+describe("createStreams", () => {
+  beforeEach(() => {
+    vi.mocked(invoke).mockReset().mockResolvedValue("tx-hash");
+  });
+
+  it("builds create_streams with the sender, token and a vector of entry maps", async () => {
+    await createStreams({
+      sender: SENDER,
+      token: TOKEN,
+      entries: [
+        { recipient: RECIPIENT, totalAmount: 5n, startTime: 10n, endTime: 20n, cliffTime: 15n },
+      ],
+    });
+
+    const { method, args } = decodeBuiltOperation();
+    expect(method).toBe("create_streams");
+    expect(scvTypes(args)).toEqual(["scvAddress", "scvAddress", "scvVec"]);
+    const [entry] = scValToNative(args[2]) as Array<Record<string, unknown>>;
+    expect(entry).toEqual({
+      cliff_time: 15n,
+      end_time: 20n,
+      recipient: RECIPIENT,
+      start_time: 10n,
+      total_amount: 5n,
+    });
   });
 });

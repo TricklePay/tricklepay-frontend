@@ -1,4 +1,12 @@
-const STROOP_DECIMALS = 7n;
+import { getCachedTokenDecimals } from "@/lib/token-decimals";
+import {
+  getCachedTokenMetadata,
+  KNOWN_TOKEN_METADATA,
+  type TokenMetadata,
+} from "@/lib/token-metadata";
+import { FAR_FUTURE_LABEL, isBeyondDateRange } from "@/lib/timezone";
+
+export type { TokenMetadata };
 
 // Characters kept from each end of a truncated address: enough to tell
 // addresses apart at a glance while fitting cards and table cells.
@@ -10,14 +18,6 @@ const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_DAY = 86400;
-
-import {
-  getCachedTokenMetadata,
-  KNOWN_TOKEN_METADATA,
-  type TokenMetadata,
-} from "@/lib/token-metadata";
-
-export type { TokenMetadata };
 
 /**
  * Resolves token metadata by contract address.
@@ -56,7 +56,6 @@ export function formatTokenDisplay(tokenAddress: string): string {
   return truncateAddress(tokenAddress);
 }
 
-import { getCachedTokenDecimals } from "@/lib/token-decimals";
 
 /**
  * Formats a base-unit token amount as a decimal string using the token's decimals
@@ -135,6 +134,7 @@ export function formatTime(
   options?: Intl.DateTimeFormatOptions,
   locale?: string,
 ): string {
+  if (isBeyondDateRange(unixSeconds)) return FAR_FUTURE_LABEL;
   const date = new Date(Number(unixSeconds) * MS_PER_SECOND);
   const opts = { ...DEFAULT_TIME_FORMAT_OPTIONS, ...options };
   return new Intl.DateTimeFormat(locale, opts).format(date);
@@ -173,7 +173,7 @@ export function timeRemaining(endTimeSeconds: string): string {
 /**
  * Formats a maximum withdrawable amount hint string.
  *
- * @param rawWithdrawable - Withdrawable amount in base units (stroops), as a string
+ * @param rawWithdrawable - Withdrawable amount in base units of the stream's token, as a string
  * @returns Formatted hint message (e.g., "Maximum withdrawable amount: 1.5")
  */
 export function formatMaxWithdrawHint(

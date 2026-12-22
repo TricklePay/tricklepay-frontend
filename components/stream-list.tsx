@@ -14,12 +14,15 @@ interface Props {
   emptyMessage?: string;
   /** Show a "Create a stream" call-to-action when the list is empty. */
   showCreateLink?: boolean;
+  /** Accessible name of the table layout, for example "Incoming streams". */
+  caption?: string;
 }
 
 export function StreamList({
   streams,
   emptyMessage = "No streams yet.",
   showCreateLink = false,
+  caption,
 }: Props): JSX.Element {
   if (streams.length === 0) {
     return (
@@ -48,7 +51,7 @@ export function StreamList({
   }
 
   if (streams.length >= TABLE_THRESHOLD) {
-    return <StreamTable streams={streams} />;
+    return <StreamTable streams={streams} caption={caption} />;
   }
 
   return (

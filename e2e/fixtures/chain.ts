@@ -21,7 +21,7 @@
 import type { Page, Route } from "@playwright/test";
 import { Keypair, xdr } from "@stellar/stellar-sdk";
 
-import type { StreamView } from "../../types/stream";
+import type { StreamEvent, StreamView } from "../../types/stream";
 
 export const RPC_URL = "http://localhost:8000/soroban/rpc";
 export const API_URL = "http://localhost:3000";
@@ -104,6 +104,17 @@ export interface ChainStubOptions {
   sequence?: string;
   /** Statuses returned by successive getTransaction calls. */
   confirmationStatuses?: Array<"PENDING" | "SUCCESS">;
+  /**
+   * When set, simulateTransaction reports this as a simulation failure
+   * (`{ error: simulationError }`) instead of succeeding. This is what
+   * prepareTransaction throws verbatim (`new Error(simResponse.error)`), so
+   * the string should look like a real Soroban failure — typically an
+   * "Error(Contract, #N)" token, optionally attributed to a contract via a
+   * "contract:C…, topics:[error, Error(Contract, #N)]" diagnostic line. See
+   * lib/contract-errors.ts's parseContractError, which reads exactly that
+   * shape back out.
+   */
+  simulationError?: string;
 }
 
 // Records what the app asked the chain to do, for assertions.
@@ -133,6 +144,7 @@ export async function stubChain(page: Page, options: ChainStubOptions): Promise<
       sequence,
       calls,
       confirmationStatuses: options.confirmationStatuses,
+      simulationError: options.simulationError,
     });
     return route.fulfill({
       status: 200,
@@ -151,6 +163,7 @@ function rpcResult(
     sequence: string;
     calls: ChainCalls;
     confirmationStatuses?: Array<"PENDING" | "SUCCESS">;
+    simulationError?: string;
   },
 ): unknown {
   switch (request.method) {
@@ -170,6 +183,11 @@ function rpcResult(
       };
 
     case "simulateTransaction":
+      if (ctx.simulationError) {
+        // The shape prepareTransaction checks for (Api.isSimulationError:
+        // `"error" in sim`) before throwing `new Error(sim.error)` verbatim.
+        return { latestLedger: 1000, events: [], error: ctx.simulationError };
+      }
       return {
         latestLedger: 1000,
         minResourceFee: "100",
@@ -254,9 +272,9 @@ function corsHeaders(): Record<string, string> {
 export const ALLOWED_STREAM_QUERY_PARAMS = [
   "sender",
   "recipient",
-  "status",
   "limit",
   "offset",
+  "cursor",
   "includeTotal",
 ] as const;
 
@@ -265,6 +283,8 @@ export type AllowedStreamQueryParam = (typeof ALLOWED_STREAM_QUERY_PARAMS)[numbe
 export interface StreamStore {
   /** Streams the API currently reports. Mutate between navigations. */
   streams: StreamView[];
+  /** Optional per-stream event histories returned by GET /streams/:id/events. */
+  events?: Record<string, StreamEvent[]>;
 }
 
 export async function stubApi(page: Page, store: StreamStore): Promise<void> {
@@ -288,6 +308,19 @@ export async function stubApi(page: Page, store: StreamStore): Promise<void> {
 
   await page.route(`${API_URL}/streams**`, async (route: Route) => {
     const url = new URL(route.request().url());
+
+    const eventsMatch = url.pathname.match(/^\/streams\/([^/]+)\/events$/);
+    if (eventsMatch) {
+      const stream = store.streams.find((s) => s.id === eventsMatch[1]);
+      if (!stream) {
+        return route.fulfill({ status: 404, headers: corsHeaders(), body: "{}" });
+      }
+      return route.fulfill({
+        status: 200,
+        headers: { "content-type": "application/json", ...corsHeaders() },
+        body: JSON.stringify(store.events?.[eventsMatch[1]] ?? []),
+      });
+    }
 
     const byId = url.pathname.match(/^\/streams\/(.+)$/);
     if (byId) {
@@ -315,25 +348,30 @@ export async function stubApi(page: Page, store: StreamStore): Promise<void> {
 
     const sender = url.searchParams.get("sender");
     const recipient = url.searchParams.get("recipient");
-    const status = url.searchParams.get("status");
     const streams = store.streams.filter((s) => {
       if (sender && s.sender !== sender) return false;
       if (recipient && s.recipient !== recipient) return false;
-      if (status && s.status !== status) return false;
       return true;
     });
     const total = streams.length;
     const limit = Number(url.searchParams.get("limit") ?? total);
-    const offset = Number(url.searchParams.get("offset") ?? 0);
+    const cursor = url.searchParams.get("cursor");
+    const cursorIndex = cursor ? streams.findIndex((s) => s.id === cursor) : -1;
+    const offset = cursorIndex >= 0 ? cursorIndex + 1 : Number(url.searchParams.get("offset") ?? 0);
     const includeTotal = url.searchParams.get("includeTotal") === "true";
+    const pageStreams = streams.slice(offset, offset + limit);
+    const hasNext = offset + limit < total && pageStreams.length > 0;
 
     const body: Record<string, unknown> = {
-      streams: streams.slice(offset, offset + limit),
+      streams: pageStreams,
       limit,
-      offset,
+      offset: cursor ? 0 : offset,
     };
     if (includeTotal) {
       body.total = total;
+    }
+    if (hasNext) {
+      body.nextCursor = pageStreams[pageStreams.length - 1].id;
     }
 
     return route.fulfill({
@@ -368,4 +406,20 @@ export function streamingStream(overrides: Partial<StreamView> = {}): StreamView
     progress: 5_000,
     ...overrides,
   };
+}
+
+// A cancelled stream as the backend reports it after the cancel settles: half
+// had vested, 2 of that was already withdrawn, so 3 stays claimable and the
+// unvested 5 went back to the sender. Amounts are in 7-decimal base units.
+export function cancelledStream(overrides: Partial<StreamView> = {}): StreamView {
+  return streamingStream({
+    cancelled: true,
+    status: "cancelled",
+    withdrawn: "200000000",
+    vested: "500000000",
+    withdrawable: "300000000",
+    locked: "500000000",
+    progress: 10_000,
+    ...overrides,
+  });
 }

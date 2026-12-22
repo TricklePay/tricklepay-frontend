@@ -39,6 +39,7 @@ See also [Running locally](#running-locally) for the short version,
 - [Browser Support](#browser-support)
 - [Wallet Requirement](#wallet-requirement)
 - [Running locally](#running-locally)
+  - [Git hooks](#git-hooks)
 - [Testing](#testing)
   - [Running unit tests (Vitest)](#running-unit-tests-vitest)
   - [Running end-to-end tests (Playwright)](#running-end-to-end-tests-playwright)
@@ -67,7 +68,11 @@ See also [Running locally](#running-locally) for the short version,
 - **Wallet connect** via Freighter, with silent session restore and a
   network-mismatch warning.
 - **Dashboard** splitting streams into incoming (you receive) and outgoing
-  (you send).
+  (you send). The status filter, sort and token filter live in the URL; see
+  [docs/dashboard-url-parameters.md](docs/dashboard-url-parameters.md). The
+  lists refresh in the background; see
+  [docs/dashboard-refresh.md](docs/dashboard-refresh.md). The search box is
+  described in [docs/dashboard-search.md](docs/dashboard-search.md).
 - **Live balances** — a streaming stream's withdrawable amount is recomputed
   every second client-side, using the same linear vesting math as the contract,
   so it climbs in real time without polling.
@@ -85,7 +90,11 @@ See also [Running locally](#running-locally) for the short version,
 - **Reduced-motion support** — visitors with the OS-level "reduce motion" preference enabled get all animations and transitions (skeleton shimmer, spinners, progress pulses, hover/focus transitions) collapsed to a single frame, app-wide (`prefers-reduced-motion` in `app/globals.css`).
 - **Light theme toggle** — a header button flips the whole app between dark (default) and light, persisted in `localStorage` and applied before first paint to avoid a flash of the wrong theme. See `components/theme-toggle.tsx`, `components/theme-provider.tsx`, and `lib/theme.ts`.
 - **Freshness indicator** — each dashboard list shows "Updated N seconds/minutes/hours ago" next to its Refresh button, from the timestamp of that list's own last successful fetch (`hooks/use-stream-page.ts`'s `lastUpdated`). It ticks as time passes, updates immediately after any refresh (manual, background, or load-more), and is in a polite live region so the elapsed time is announced to assistive technology without interrupting.
-- **CSV export** — "Export CSV" next to each dashboard list downloads the currently visible streams (respecting the active filter) as a spreadsheet, built client-side with no server call. Amounts and times are written as exact strings (`lib/csv.ts`, `lib/format.ts`, `lib/timezone.ts`), never through `Number()`, so a balance beyond `Number.MAX_SAFE_INTEGER` is never silently rounded.
+- **CSV export** — "Export CSV" next to each dashboard list downloads the currently visible streams (respecting the active filter) as a spreadsheet, built client-side with no server call. Amounts and times are written as exact strings (`lib/csv.ts`, `lib/format.ts`, `lib/timezone.ts`), never through `Number()`, so a balance beyond `Number.MAX_SAFE_INTEGER` is never silently rounded. See [docs/dashboard-csv-export.md](docs/dashboard-csv-export.md) for the columns, units and encoding.
+- **Withdraw all** - a button on the dashboard queues one withdrawal per incoming stream that has something available and signs them one at a time. See [docs/withdraw-all.md](docs/withdraw-all.md).
+- **Upcoming withdrawals** - a list of the cliffs and ends in the next 30 days across incoming streams, with the projected withdrawable amount at each date and an option to export it as a calendar file. See [components/withdrawal-timeline.tsx](components/withdrawal-timeline.tsx).
+- **Withdrawal notification** - an opt-in browser notification when a stream's withdrawable amount first reaches a threshold, with nothing sent to a server. See [docs/withdrawal-notifications.md](docs/withdrawal-notifications.md).
+- **Address labels** - names you give to counterparty addresses, kept only in this browser and shown beside the address. See [docs/persisted-client-state.md](docs/persisted-client-state.md#5-address-labels).
 - **Branded loading indicator** — indeterminate loading states (route transitions, wallet connect) use `components/brand-spinner.tsx`, three bouncing indigo dots echoing the trickle-drop mark in `app/icon.svg`, instead of a generic spinner. Content-shaped loading (stream lists, stream detail) keeps the existing skeletons in `components/skeleton.tsx`. Every view renders either one through the shared `components/loading-state.tsx`, so loading is announced to screen readers the same way everywhere.
 
 ## Stack
@@ -127,7 +136,7 @@ A funded account is required to create a stream. Fund your testnet account using
 
 ### Prerequisites
 
-- **Node.js**: `v20.0.0` or higher (Node 20+ LTS). Next.js 15, React 19, and Tailwind CSS v4 build tooling require Node 20+ runtime features and module resolution; older Node versions will encounter errors during package installation or compilation. An `.nvmrc` file pins the target major — run `nvm use` to switch automatically if you use [nvm](https://github.com/nvm-sh/nvm).
+- **Node.js**: `>=20` (`v20.0.0` or higher, matching `engines.node` in `package.json`; CI tests Node `20` and `22` LTS). Next.js 15, React 19, and Tailwind CSS v4 build tooling require Node 20+ runtime features and module resolution; older Node versions will encounter errors during package installation or compilation. An `.nvmrc` file pins `20` (the minimum supported major version) — run `nvm use` to switch automatically if you use [nvm](https://github.com/nvm-sh/nvm).
 - **npm**: `v10.0.0` or higher.
 - **Freighter Extension**: Installed in your browser (see [Wallet Requirement](#wallet-requirement)).
 - **Backend API**: A running instance of `tricklepay-backend`.
@@ -142,12 +151,25 @@ npm run dev
 
 Open http://localhost:3000.
 
+### Git hooks
+
+The repository ships an optional pre-commit hook in `.githooks/pre-commit`. It is off until you enable it.
+
+- **Enable:** `npm run setup-hooks` runs `scripts/install-hooks.sh`, which sets `core.hooksPath` to the tracked `.githooks` directory (or copies the hook to `.git/hooks` if that cannot be set).
+- **What it runs:** on commits that stage `.ts`, `.tsx`, `.js` or `.mjs` files it runs `npx eslint --max-warnings 0` on the staged files and then `npm run typecheck`. These are the same lint and typecheck commands CI runs (`npm run lint` and `npm run typecheck`), but on staged files only. CI also runs tests and the build.
+- **Skip once:** `SKIP_HOOKS=1 git commit -m "wip"` or `git commit --no-verify`.
+- **Disable:** `git config --unset core.hooksPath` (or delete `.git/hooks/pre-commit` if it was copied there).
+
+> **Hooks are repository code.** A hook runs on your machine with your permissions on every commit, and `.githooks/` changes whenever you pull. Read `.githooks/pre-commit` and `scripts/install-hooks.sh` before enabling them and review changes to them after pulling.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow.
+
 ## Testing
 
 ### Running unit tests (Vitest)
 
-Unit tests cover the pure modules in `lib/` and component flows, run with
-[Vitest](https://vitest.dev/):
+Unit tests cover `lib/`, `components/`, `hooks/`, `app/`, `scripts/`, and the root
+`middleware.ts`, run with [Vitest](https://vitest.dev/):
 
 ```bash
 npm test
@@ -292,6 +314,15 @@ covers port clashes, contract-id validation errors, and Node version failures.
 - **What you see:** Transactions continue targeting a previously configured contract address even after updating `NEXT_PUBLIC_CONTRACT_ID` in `.env.local`, or transaction submissions fail with `HostError` / invalid contract invocation errors.
 - **Fix:** Because `NEXT_PUBLIC_*` values are inlined at build time, stop the application server and run `npm run build` (or restart `npm run dev`) to recompile the client bundle with the updated contract ID.
 
+### Browser Notifications Blocked or Not Shown
+- **What you see:** The "Notify me when a withdrawal is available" checkbox is ticked but no notification appears, or the browser reports notifications as blocked for the site.
+- **Fix:** Reset the site permission, then tick the checkbox again so the browser asks once more.
+  - **Chrome / Edge:** click the icon left of the address bar, open Site settings and set Notifications to Ask or Allow.
+  - **Firefox:** click the icon left of the address bar, open Permissions and remove the blocked Notifications entry.
+  - **Safari:** open Safari > Settings > Websites > Notifications and set this site to Allow.
+- **Keep the tab open:** the alert is raised by the page itself, with no push service or background worker, so the TricklePay tab must stay open. A closed tab never notifies, and browsers can delay timers in a background tab.
+- **More detail:** see [docs/withdrawal-notifications.md](docs/withdrawal-notifications.md).
+
 ## Glossary of Streaming Terms
 
 TricklePay uses precise terminology across the interface to represent continuous token streaming schedules and balances. Each definition below directly matches how the value is computed across the smart contract, backend indexer, and frontend client:
@@ -379,7 +410,9 @@ The codebase follows a modular directory organization separating route declarati
 | `e2e/` | Playwright end-to-end user journey tests, synthetic wallet listeners, mock chain fixtures, and visual regression smoke tests. | `e2e/cancel-confirm.spec.ts` |
 | `docs/` | In-depth technical specifications, protocol integration guides, API contracts, and architectural documentation. | `docs/api-contract.md` |
 
-```
+### Module Map
+
+```text
 app/
   layout.tsx            root layout: theme bootstrap script, providers, header
   loading.tsx           route-level branded loading fallback
@@ -388,6 +421,9 @@ app/
   streams/[id]/page.tsx stream detail with live balance and actions
 components/
   header.tsx            brand, nav, theme toggle, wallet button
+  api-status.tsx        header indicator of backend API reachability
+  indexer-lag-banner.tsx warns when the indexer is far behind the chain
+  offline-banner.tsx    connection-loss notice that clears when back online
   theme-provider.tsx    app-wide light/dark theme state via context
   theme-toggle.tsx      header button that flips the theme
   brand-spinner.tsx     branded loading indicator (bouncing dots)
@@ -405,6 +441,8 @@ components/
   transaction-progress.tsx transaction progress stage indicator
 hooks/
   use-accrual.ts        per-second vested/withdrawable recomputation
+  use-api-health.ts     polls backend health and exposes reachability state
+  use-indexer-lag.ts    polls indexer lag in ledgers, or returns null when unknown
   use-create-stream-form.ts create-form state, validation, and transactions
   use-stream-actions.ts withdraw/cancel state and transactions
 lib/
@@ -412,21 +450,28 @@ lib/
   api.ts                backend API client
   contract.ts           build, sign, submit, confirm contract calls with stage tracking
   vesting.ts            linear vesting math, mirroring the contract
+  vesting-curve.ts      generates chart points for linear vesting and cliff jumps
+  vesting-projection.ts projects vested and withdrawable amounts at a chosen time
   format.ts             amount, address and time-span formatting
   schedule.ts           start/end/cliff/remaining text shared by every view
   csv.ts                builds the dashboard's CSV export (pure, no DOM)
   csv-download.ts       triggers the browser download for that CSV
+  stream-sort.ts        sorts loaded streams by end time, amount, or progress
+  stream-search.ts      searches loaded streams by id, address, token, or symbol
+  page-size.ts          validates and persists the dashboard page-size preference
   create-stream-validation.ts create-form field validation rules
   duration.ts           the create-form's duration shortcut: validation + calendar arithmetic
   schedule-presets.ts   named schedule presets (1 month linear, 1 year cliff, etc.)
   create-form-draft.ts  create-form draft persistence
+  last-token.ts         validates and remembers the last token for the create form
+  native-asset.ts       derives the native XLM token contract id for the network
+  token-balance.ts      reads a token balance through unsigned Soroban simulation
+  duplicate-stream.ts   builds a create-form draft with the original duration and cliff offset
   stream-actions.ts     who may cancel, and why withdrawal is blocked
   theme.ts              pure light/dark theme resolution logic
 types/
   stream.ts             API response types
 ```
-
-### Module Map
 
 | Directory | Purpose |
 | --- | --- |
@@ -452,10 +497,15 @@ The `docs/` directory holds reference documentation beyond what fits here —
 see [docs/README.md](docs/README.md) for an index of what's there and a
 one-line description of each document.
 
-Conventions for writing components and hooks are documented for AI assistants
-and new contributors in `.kiro/steering/`:
-[`component-conventions.md`](.kiro/steering/component-conventions.md) and
-[`hook-conventions.md`](.kiro/steering/hook-conventions.md).
+How token symbols and decimals are resolved, and what the app shows when
+they cannot be read, is described in [docs/token-metadata.md](docs/token-metadata.md).
+
+For how the app, the wallet, the REST API and Soroban RPC fit together, start with
+[docs/architecture.md](docs/architecture.md).
+
+Conventions for writing components and hooks are documented in
+[`component-conventions.md`](docs/component-conventions.md) and
+[`hook-conventions.md`](docs/hook-conventions.md).
 
 See [CHANGELOG.md](CHANGELOG.md) for a record of what changed between
 versions of the client.

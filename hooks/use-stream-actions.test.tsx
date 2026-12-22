@@ -14,13 +14,14 @@ vi.mock("@/lib/contract", async (importOriginal) => {
     ...actual,
     withdraw: vi.fn(),
     withdrawAmount: vi.fn(),
+    withdrawTo: vi.fn(),
     cancel: vi.fn(),
     confirmTransaction: vi.fn(),
   };
 });
 
 import { useAccrual } from "@/hooks/use-accrual";
-import { cancel, withdraw } from "@/lib/contract";
+import { cancel, withdraw, withdrawTo } from "@/lib/contract";
 import type { StreamView } from "@/types/stream";
 
 import { useStreamActions, type StreamActionsState } from "./use-stream-actions";
@@ -61,6 +62,8 @@ describe("useStreamActions", () => {
 
   beforeEach(async () => {
     vi.mocked(useAccrual).mockReturnValue({ vested: WITHDRAWABLE, withdrawable: WITHDRAWABLE });
+    vi.mocked(withdraw).mockReset();
+    vi.mocked(withdrawTo).mockReset();
     vi.mocked(withdraw).mockResolvedValue("hash123");
     vi.mocked(cancel).mockResolvedValue("hash456");
 
@@ -105,6 +108,38 @@ describe("useStreamActions", () => {
     expect(latest.busy).toBeNull();
     expect(latest.lastTxHash).toBe("hash123");
     expect(latest.error).toBeNull();
+  });
+
+  it("withdraws to a valid destination with withdraw_to", async () => {
+    const destination = "CADAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMSST";
+    vi.mocked(withdrawTo).mockResolvedValue("hash789");
+
+    await act(async () => {
+      latest.changeDestination(destination);
+    });
+    expect(latest.destinationError).toBeNull();
+
+    await act(async () => {
+      await latest.runWithdraw();
+    });
+
+    expect(withdrawTo).toHaveBeenCalledWith(WALLET, 1n, destination, WITHDRAWABLE, expect.any(Function));
+    expect(withdraw).not.toHaveBeenCalled();
+    expect(latest.lastTxHash).toBe("hash789");
+  });
+
+  it("refuses the stream contract address as the destination", async () => {
+    await act(async () => {
+      latest.changeDestination("CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM");
+    });
+    expect(latest.destinationError).toMatch(/stream contract/);
+
+    await act(async () => {
+      await latest.runWithdraw();
+    });
+
+    expect(withdrawTo).not.toHaveBeenCalled();
+    expect(withdraw).not.toHaveBeenCalled();
   });
 
   it("surfaces an action failure", async () => {

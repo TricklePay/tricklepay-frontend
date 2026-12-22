@@ -4,19 +4,32 @@
 // server without rebuilding has no effect. Defaults target testnet against a
 // local backend so the app runs with no setup in development.
 
-import { StrKey } from "@stellar/stellar-sdk";
+import { isValidContract } from "@/lib/strkey";
 
-const NETWORK_PASSPHRASES: Record<string, string> = {
+const NETWORK_PASSPHRASES: Record<"testnet" | "mainnet", string> = {
   testnet: "Test SDF Network ; September 2015",
   mainnet: "Public Global Stellar Network ; September 2015",
 };
 
-const DEFAULT_RPC_URLS: Record<string, string> = {
+const DEFAULT_RPC_URLS: Record<"testnet" | "mainnet", string> = {
   testnet: "https://soroban-testnet.stellar.org",
   mainnet: "https://mainnet.sorobanrpc.com",
 };
 
-const network = process.env.NEXT_PUBLIC_NETWORK ?? "testnet";
+type SupportedNetwork = "testnet" | "mainnet";
+
+function readNetwork(): SupportedNetwork {
+  const raw = process.env.NEXT_PUBLIC_NETWORK ?? "testnet";
+  if (raw !== "testnet" && raw !== "mainnet") {
+    throw new Error(
+      `Configuration error: NEXT_PUBLIC_NETWORK "${raw}" is not supported. ` +
+        'Accepted values are "testnet" and "mainnet".',
+    );
+  }
+  return raw;
+}
+
+const network = readNetwork();
 
 // Mock mode serves fixture data from lib/mock-api.ts instead of calling the
 // backend, for interface work without the API or a database running.
@@ -34,6 +47,51 @@ const MOCK_CONTRACT_ID = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2
 // the timeout entirely.
 const DEFAULT_API_TIMEOUT_MS = 10_000;
 
+/**
+ * Throws a configuration error if `value` is not a well-formed absolute URL, or
+ * if it uses plain http:// for a non-local host. Called once per URL variable at
+ * module load so a bad value surfaces as a startup error rather than a runtime
+ * TypeError thrown during the first request.
+ */
+function validateConfigUrl(value: string, name: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(
+      `Configuration error: ${name} "${value}" is not a valid URL. ` +
+      "It must be an absolute URL (for example https://api.example.com).",
+    );
+  }
+  const { hostname, protocol } = parsed;
+  const isLocal =
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "[::1]";
+  if (protocol === "http:" && !isLocal) {
+    throw new Error(
+      `Configuration error: ${name} "${value}" uses plain http:// for a non-local host. ` +
+      "Use https:// for non-local deployments (http:// is accepted only for localhost).",
+    );
+  }
+}
+
+function readApiUrl(): string {
+  const value = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+  validateConfigUrl(value, "NEXT_PUBLIC_API_URL");
+  return value;
+}
+
+function readRpcUrl(): string {
+  const raw = process.env.NEXT_PUBLIC_RPC_URL;
+  if (raw && raw.trim() !== "") {
+    const trimmed = raw.trim();
+    validateConfigUrl(trimmed, "NEXT_PUBLIC_RPC_URL");
+    return trimmed;
+  }
+  return DEFAULT_RPC_URLS[network];
+}
+
 // Parsed eagerly so a typo in the variable is a startup error naming the
 // variable, not a silent fallback that quietly ignores the operator's intent.
 function readApiTimeout(): number {
@@ -50,9 +108,18 @@ function readApiTimeout(): number {
   return parsed;
 }
 
+function readContractId(): string {
+  const raw = process.env.NEXT_PUBLIC_CONTRACT_ID;
+  if (raw !== undefined) {
+    const trimmed = raw.trim();
+    if (trimmed !== "") return trimmed;
+  }
+  return mockApi ? MOCK_CONTRACT_ID : "";
+}
+
 export const config = {
   /** Base URL of the tricklepay-backend read API. */
-  apiUrl: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000",
+  apiUrl: readApiUrl(),
   /**
    * Stellar network name: `"testnet"` or `"mainnet"`.
    *
@@ -62,16 +129,11 @@ export const config = {
    */
   network,
   /** Passphrase for the selected network, used when signing transactions. */
-  networkPassphrase: NETWORK_PASSPHRASES[network] ?? NETWORK_PASSPHRASES.testnet,
+  networkPassphrase: NETWORK_PASSPHRASES[network],
   /** Soroban RPC endpoint, used to submit signed transactions. */
-  rpcUrl:
-    (process.env.NEXT_PUBLIC_RPC_URL && process.env.NEXT_PUBLIC_RPC_URL.trim() !== ""
-      ? process.env.NEXT_PUBLIC_RPC_URL.trim()
-      : undefined) ??
-    DEFAULT_RPC_URLS[network] ??
-    DEFAULT_RPC_URLS.testnet,
+  rpcUrl: readRpcUrl(),
   /** Deployed stream contract id (starts with C). */
-  contractId: process.env.NEXT_PUBLIC_CONTRACT_ID || (mockApi ? MOCK_CONTRACT_ID : ""),
+  contractId: readContractId(),
   /** Serve fixture data instead of calling the backend (NEXT_PUBLIC_MOCK_API=true). */
   mockApi,
   /**
@@ -100,7 +162,7 @@ if (!contractId) {
       "Add it to your .env file (it starts with C).",
     );
   }
-} else if (!StrKey.isValidContract(contractId)) {
+} else if (!isValidContract(contractId)) {
   throw new Error(
     `Configuration error: NEXT_PUBLIC_CONTRACT_ID "${contractId}" is not a valid Stellar contract address. ` +
     "It must be a 56-character string starting with C.",
