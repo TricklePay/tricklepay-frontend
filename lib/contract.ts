@@ -34,6 +34,7 @@ export {
   estimateCreateStreamFee,
   withdraw,
   withdrawAmount,
+  withdrawTo,
   cancel,
 } from "@/lib/contract-operations";
 export { confirmTransaction, TransactionTimeoutError } from "@/lib/contract-confirm";

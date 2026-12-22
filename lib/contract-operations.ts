@@ -82,6 +82,31 @@ export async function withdrawAmount(
   );
 }
 
+/**
+ * Withdraws a specific amount from a stream to another address, such as an
+ * exchange account. Maps to the contract's `withdraw_to(id, destination, amount)`
+ * entry point; the recipient still signs. `amount` is in base units.
+ */
+export async function withdrawTo(
+  caller: string,
+  streamId: bigint,
+  destination: string,
+  amount: bigint,
+  onStageChange?: (stage: TxStage) => void,
+): Promise<string> {
+  return invoke(
+    caller,
+    (contract) =>
+      contract.call(
+        "withdraw_to",
+        nativeToScVal(streamId, { type: "u64" }),
+        new Address(destination).toScVal(),
+        nativeToScVal(amount, { type: "i128" }),
+      ),
+    onStageChange,
+  );
+}
+
 export async function cancel(
   caller: string,
   streamId: bigint,
