@@ -14,9 +14,12 @@ import type { StreamView } from "@/types/stream";
 export function StreamTable({
   streams,
   emptyMessage = "No streams yet.",
+  caption = "Streams",
 }: {
   streams: StreamView[];
   emptyMessage?: string;
+  /** Accessible name of the table, read by screen readers (for example "Incoming streams"). */
+  caption?: string;
 }): JSX.Element {
   useTokenDecimals(streams.map((stream) => stream.token));
   useTokensMetadata(streams.map((s) => s.token));
@@ -24,6 +27,7 @@ export function StreamTable({
     /* Horizontal scroll on narrow viewports so columns never get crushed */
     <div className="overflow-x-auto rounded-lg border border-neutral-800">
       <table className="w-full min-w-[640px] border-collapse text-sm">
+        <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="border-b border-neutral-800 bg-neutral-900/60 text-left">
             <th

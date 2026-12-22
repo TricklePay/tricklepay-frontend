@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { truncateAddress } from "@/lib/format";
 import { clearTokenDecimalsCache, readTokenDecimals, setCachedTokenDecimals } from "@/lib/token-decimals";
+import { axeViolations } from "@/test/axe";
 import type { StreamView } from "@/types/stream";
 
 import { StreamCard } from "./stream-card";
@@ -156,5 +157,23 @@ describe("StreamTable", () => {
     // Status wording
     expect(tableOutput.toLowerCase()).toContain(baseStream.status);
     expect(cardOutput.toLowerCase()).toContain(baseStream.status);
+  });
+
+  it("names the table with a visually hidden caption", () => {
+    render(<StreamTable streams={[baseStream]} caption="Incoming streams" />);
+    const table = screen.getByRole("table", { name: "Incoming streams" });
+    const caption = table.querySelector("caption");
+    expect(caption?.textContent).toBe("Incoming streams");
+    expect(caption?.classList.contains("sr-only")).toBe(true);
+  });
+
+  it("falls back to a generic name when no caption is given", () => {
+    render(<StreamTable streams={[baseStream]} />);
+    expect(screen.getByRole("table", { name: "Streams" })).toBeTruthy();
+  });
+
+  it("passes axe checks with a caption", async () => {
+    const { container } = render(<StreamTable streams={[baseStream]} caption="Outgoing streams" />);
+    expect(await axeViolations(container)).toEqual([]);
   });
 });
