@@ -27,6 +27,10 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
+  const reportUri = process.env.NEXT_PUBLIC_CSP_REPORT_URI?.trim();
+  if (reportUri) {
+    response.headers.set("Reporting-Endpoints", `csp-endpoint="${reportUri}"`);
+  }
   return response;
 }
 

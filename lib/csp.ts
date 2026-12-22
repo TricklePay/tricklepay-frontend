@@ -36,14 +36,21 @@ const connectSrc = Array.from(
  * Refresh eval()s updated modules) and 'unsafe-inline' (the dev overlay injects
  * inline scripts); neither is sent in production.
  */
-export function buildCsp(nonce: string, themeScriptHash: string, isProd: boolean): string {
+export function buildCsp(
+  nonce: string,
+  themeScriptHash: string,
+  isProd: boolean,
+  reportUri: string | undefined = process.env.NEXT_PUBLIC_CSP_REPORT_URI,
+): string {
   const scriptSrc = isProd
     ? ["'self'", `'nonce-${nonce}'`, `'sha256-${themeScriptHash}'`, "'strict-dynamic'"]
     : ["'self'", "'unsafe-inline'", "'unsafe-eval'"];
 
+  const trimmedReportUri = reportUri?.trim();
+
   // style-src needs 'unsafe-inline': components/progress-bar.tsx sets its fill
   // width via a dynamic inline `style` attribute.
-  return [
+  const directives = [
     `default-src 'self'`,
     `script-src ${scriptSrc.join(" ")}`,
     `style-src 'self' 'unsafe-inline'`,
@@ -55,5 +62,11 @@ export function buildCsp(nonce: string, themeScriptHash: string, isProd: boolean
     `object-src 'none'`,
     `base-uri 'self'`,
     `form-action 'self'`,
-  ].join("; ");
+  ];
+
+  if (trimmedReportUri) {
+    directives.push(`report-uri ${trimmedReportUri}`, `report-to csp-endpoint`);
+  }
+
+  return directives.join("; ");
 }
