@@ -1,5 +1,6 @@
 import { useState, type JSX } from "react";
 
+import { OUTLINE_BUTTON } from "@/lib/button-classes";
 import { config } from "@/lib/config";
 import { eventsToCsv } from "@/lib/csv";
 import { downloadCsv } from "@/lib/csv-download";
@@ -147,7 +148,7 @@ export function StreamEventHistory({
                 eventsToCsv(visibleEvents, token, getCachedTokenDecimals(token) ?? DEFAULT_TOKEN_DECIMALS),
               )
             }
-            className="inline-flex items-center justify-center min-h-[44px] rounded border border-neutral-700 px-3 py-2 text-xs text-neutral-400 hover:border-neutral-500 hover:text-neutral-200"
+            className={`${OUTLINE_BUTTON} text-neutral-400 hover:border-neutral-500 hover:text-neutral-200`}
           >
             Export CSV
           </button>
@@ -169,7 +170,7 @@ export function StreamEventHistory({
             <button
               type="button"
               onClick={onRetry}
-              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded border border-neutral-700 px-3 py-2 text-xs text-neutral-400 hover:border-neutral-500 hover:text-neutral-200"
+              className={`${OUTLINE_BUTTON} min-w-[44px] text-neutral-400 hover:border-neutral-500 hover:text-neutral-200`}
             >
               Retry
             </button>

@@ -3,6 +3,7 @@
 import { type JSX, useRef, useState } from "react";
 
 import { useFormNavigationWarning } from "@/hooks/use-form-navigation-warning";
+import { FOCUS_RING, OUTLINE_BUTTON } from "@/lib/button-classes";
 import { TransactionTimeoutError, withdraw, withdrawMany } from "@/lib/contract";
 import { TX_FAILED_WITHDRAW_MESSAGE } from "@/lib/contract-messages";
 import { formatTokenAmount } from "@/lib/format";
@@ -15,7 +16,7 @@ type Outcome =
   | { state: "failed"; message: string; timedOut?: boolean };
 
 const buttonClass =
-  "inline-flex items-center justify-center min-h-[44px] rounded border border-neutral-700 px-3 py-2 text-xs text-neutral-300 hover:border-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-40";
+  `${OUTLINE_BUTTON} ${FOCUS_RING} text-neutral-300 hover:border-neutral-500 disabled:opacity-40`;
 
 /**
  * Queues the streams with something available and pays them out in batches of

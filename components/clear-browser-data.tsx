@@ -3,9 +3,10 @@
 import { type JSX, useState } from "react";
 
 import { clearBrowserData, STORED_DATA_ITEMS } from "@/lib/browser-data";
+import { FOCUS_RING, OUTLINE_BUTTON } from "@/lib/button-classes";
 
 const buttonClass =
-  "inline-flex items-center justify-center min-h-[44px] rounded border border-neutral-700 px-3 py-2 text-xs text-neutral-300 hover:border-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400";
+  `${OUTLINE_BUTTON} ${FOCUS_RING} text-neutral-300 hover:border-neutral-500`;
 
 /**
  * Removes everything TricklePay stores in this browser, for a shared computer.

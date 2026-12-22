@@ -20,6 +20,7 @@ import { useNow } from "@/hooks/use-now";
 import { useStreamPage, type StreamPage } from "@/hooks/use-stream-page";
 import { useTokenDecimals } from "@/hooks/use-token-decimals";
 import { useTokensMetadata } from "@/hooks/use-token-metadata";
+import { BUTTON_BASE, FOCUS_RING, OUTLINE_BUTTON } from "@/lib/button-classes";
 import { streamsToCsv } from "@/lib/csv";
 import { downloadCsv } from "@/lib/csv-download";
 import { streamsCsvFilename } from "@/lib/export-filename";
@@ -128,7 +129,7 @@ function StreamSection({
             onClick={page.refresh}
             disabled={page.loading || page.loadingMore}
             aria-label={`Refresh ${title.toLowerCase()} streams`}
-            className="inline-flex items-center justify-center min-h-[44px] gap-1 rounded border border-neutral-800 px-3 py-2 text-xs text-neutral-500 hover:border-neutral-600 hover:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1 disabled:opacity-40"
+            className={`${BUTTON_BASE} ${FOCUS_RING} gap-1 rounded border border-neutral-800 px-3 py-2 text-xs text-neutral-500 hover:border-neutral-600 hover:text-neutral-300 focus-visible:ring-offset-1 disabled:opacity-40`}
           >
             {/* refresh / rotate icon */}
             <svg
@@ -156,7 +157,7 @@ function StreamSection({
             disabled={visible.length === 0 || decimalsPending}
             aria-label={`Export loaded ${title.toLowerCase()} streams as CSV`}
             title={decimalsPending ? "Waiting for token decimals" : "Exports loaded rows"}
-            className="inline-flex items-center justify-center min-h-[44px] gap-1 rounded border border-neutral-800 px-3 py-2 text-xs text-neutral-500 hover:border-neutral-600 hover:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1 disabled:opacity-40"
+            className={`${BUTTON_BASE} ${FOCUS_RING} gap-1 rounded border border-neutral-800 px-3 py-2 text-xs text-neutral-500 hover:border-neutral-600 hover:text-neutral-300 focus-visible:ring-offset-1 disabled:opacity-40`}
           >
             {/* download icon */}
             <svg
@@ -212,7 +213,7 @@ function StreamSection({
           <button
             onClick={page.refresh}
             disabled={page.loading || page.retryAfter !== null}
-            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded border border-neutral-700 px-3 py-2 text-xs text-neutral-400 hover:border-neutral-500 hover:text-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1 disabled:opacity-40"
+            className={`${OUTLINE_BUTTON} ${FOCUS_RING} min-w-[44px] text-neutral-400 hover:border-neutral-500 hover:text-neutral-200 focus-visible:ring-offset-1 disabled:opacity-40`}
           >
             Retry
           </button>
@@ -229,7 +230,7 @@ function StreamSection({
           <button
             onClick={page.refresh}
             disabled={page.loading}
-            className="inline-flex items-center justify-center min-h-[44px] px-3 py-1.5 text-xs font-medium text-neutral-300 hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1 disabled:opacity-40"
+            className={`${BUTTON_BASE} ${FOCUS_RING} px-3 py-1.5 text-xs font-medium text-neutral-300 hover:text-neutral-100 focus-visible:ring-offset-1 disabled:opacity-40`}
           >
             Retry
           </button>
@@ -251,7 +252,7 @@ function StreamSection({
         <button
           onClick={page.loadMore}
           disabled={page.loadingMore}
-          className="mt-4 inline-flex items-center justify-center min-h-[44px] rounded-full border border-neutral-800 px-4 py-2 text-xs text-neutral-300 hover:border-neutral-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 disabled:opacity-50"
+          className={`${BUTTON_BASE} ${FOCUS_RING} mt-4 rounded-full border border-neutral-800 px-4 py-2 text-xs text-neutral-300 hover:border-neutral-600 focus-visible:ring-offset-2 disabled:opacity-50`}
         >
           {page.loadingMore
             ? "Loading more…"
@@ -449,7 +450,7 @@ function Dashboard() {
           <button
             onClick={() => setAddressQuery("")}
             aria-label="Clear search"
-            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded border border-neutral-700 px-3 py-2 text-xs text-neutral-500 hover:border-neutral-500 hover:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2"
+            className={`${OUTLINE_BUTTON} ${FOCUS_RING} min-w-[44px] text-neutral-500 hover:border-neutral-500 hover:text-neutral-300 focus-visible:ring-offset-2`}
           >
             Clear
           </button>
@@ -470,7 +471,7 @@ function Dashboard() {
             key={option.value}
             onClick={() => setFilter(option.value)}
             aria-pressed={filter === option.value}
-            className={`inline-flex items-center justify-center min-h-[44px] gap-1.5 rounded-full border px-3.5 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 ${
+            className={`${BUTTON_BASE} ${FOCUS_RING} gap-1.5 rounded-full border px-3.5 py-2 text-xs focus-visible:ring-offset-2 ${
               filter === option.value
                 ? "border-neutral-400 bg-neutral-800 text-neutral-100"
                 : "border-neutral-800 text-neutral-400 hover:border-neutral-600"
@@ -483,7 +484,7 @@ function Dashboard() {
           <button
             onClick={() => setFilter("all")}
             aria-label="Clear filter"
-            className="inline-flex items-center justify-center min-h-[44px] gap-1 rounded-full border border-neutral-700 px-3.5 py-2 text-xs text-neutral-500 transition-colors hover:border-neutral-500 hover:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2"
+            className={`${BUTTON_BASE} ${FOCUS_RING} gap-1 rounded-full border border-neutral-700 px-3.5 py-2 text-xs text-neutral-500 transition-colors hover:border-neutral-500 hover:text-neutral-300 focus-visible:ring-offset-2`}
           >
             {/* × icon */}
             <svg
