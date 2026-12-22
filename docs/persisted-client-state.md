@@ -105,36 +105,29 @@ invalid value already in storage.
 
 Labels are stored only in the browser and are not sent to the backend.
 
-### 6. Streams per page
+### 6. Dashboard page size
 
 - **Key:** `tricklepay-page-size`
-- **Value:** `"10"`, `"25"`, `"50"` or `"100"`, as a plain string
-- **Set by:** `lib/page-size.ts`, `writePageSize()`, called from `app/page.tsx`
-  when the **Streams per page** selector changes
-- **Read by:** `lib/page-size.ts`, `readPageSize()`, called from `app/page.tsx`
-  after the page mounts. The value is the `limit` of the stream list requests in
-  `hooks/use-stream-page.ts`
-- **Cleared by:** choosing another size (overwrites), calling
-  `localStorage.removeItem("tricklepay-page-size")` from the devtools console, or
-  clearing browser data
-- **Fallback:** 25 (`DEFAULT_PAGE_SIZE`) if absent or not one of the four sizes
+- **Value:** One of `"10"`, `"25"`, `"50"` or `"100"`, stored as a plain string
+- **Set by:** `lib/page-size.ts`, `writePageSize()`, when the user changes the
+  page size selector on the dashboard
+- **Read by:** `lib/page-size.ts`, `readPageSize()`, used as the `limit` of the
+  streams request in `hooks/use-stream-page.ts`
+- **Cleared by:** clearing browser data, or `localStorage.removeItem("tricklepay-page-size")`
+- **Fallback:** If absent or not one of the four sizes, the page size is 25
 
 ### 7. Withdrawal notification opt-in
 
 - **Key:** `tricklepay-withdraw-notify:<stream id>`, one key per stream
-- **Value:** `"1"` while the opt-in is on. The key is removed when it is off
-- **Set by:** `lib/withdrawal-notify.ts`, `writeNotifyOptIn()`, called from
-  `components/withdrawal-notify-toggle.tsx` when the checkbox changes (only after
-  the browser grants notification permission)
-- **Read by:** `lib/withdrawal-notify.ts`, `readNotifyOptIn()`, called from
-  `components/withdrawal-notify-toggle.tsx` on mount. It counts only while the
-  browser permission is still granted
-- **Cleared by:** unticking the checkbox on the stream page, the devtools snippet
-  below, or clearing browser data
-- **Fallback:** If absent, the opt-in is off
+- **Value:** `"1"` while notifications are on; the key is removed when they are
+  turned off
+- **Set by:** `lib/withdrawal-notify.ts`, `writeNotifyOptIn()`, from the
+  notification checkbox on the stream page
+- **Read by:** `lib/withdrawal-notify.ts`, `readNotifyOptIn()`
+- **Cleared by:** unticking the checkbox, or clearing browser data
+- **Fallback:** If absent, no notification is raised for that stream
 
-See [`docs/withdrawal-notifications.md`](withdrawal-notifications.md) for when
-the notification fires.
+Both are kept only in the browser and are not sent to the backend.
 
 ## Example stored values
 
@@ -182,6 +175,7 @@ localStorage.removeItem("tricklepay-create-form-draft");
 localStorage.removeItem("tricklepay-last-token");
 localStorage.removeItem("tricklepay-address-labels");
 localStorage.removeItem("tricklepay-page-size");
+// Withdrawal notification flags: one key per stream.
 Object.keys(localStorage)
   .filter((key) => key.startsWith("tricklepay-withdraw-notify:"))
   .forEach((key) => localStorage.removeItem(key));
@@ -262,7 +256,7 @@ to the root URL (`/`) without a `?filter=` parameter.
 | Remembered token clear control | `components/create-stream-fields.tsx` | "Clear saved token" button |
 | Address labels | `lib/address-labels.ts` | `ADDRESS_LABELS_STORAGE_KEY`, `setAddressLabel()` |
 | Page size | `lib/page-size.ts` | `PAGE_SIZE_STORAGE_KEY`, `readPageSize()`, `writePageSize()` |
-| Notification opt-in | `lib/withdrawal-notify.ts` | `notifyStorageKey()`, `readNotifyOptIn()`, `writeNotifyOptIn()` |
+| Withdrawal notification opt-in | `lib/withdrawal-notify.ts` | `notifyStorageKey()`, `readNotifyOptIn()`, `writeNotifyOptIn()` |
 | Filter URL parameter | `app/page.tsx` | `useSearchParams()`, `setFilter()` |
 
 ## Summary
