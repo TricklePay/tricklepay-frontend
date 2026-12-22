@@ -2,13 +2,16 @@
 
 import { type JSX, useRef, useState } from "react";
 
+import { useFormNavigationWarning } from "@/hooks/use-form-navigation-warning";
 import { TransactionTimeoutError, withdraw } from "@/lib/contract";
 import { TX_FAILED_WITHDRAW_MESSAGE } from "@/lib/contract-messages";
 import { formatTokenAmount } from "@/lib/format";
 import { withdrawableStreams, withdrawableTotals } from "@/lib/withdraw-all";
 import type { StreamView } from "@/types/stream";
 
-type Outcome = { state: "queued" | "running" | "done" | "skipped" } | { state: "failed"; message: string };
+type Outcome =
+  | { state: "queued" | "running" | "done" | "skipped" }
+  | { state: "failed"; message: string; timedOut?: boolean };
 
 const buttonClass =
   "inline-flex items-center justify-center min-h-[44px] rounded border border-neutral-700 px-3 py-2 text-xs text-neutral-300 hover:border-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-40";
@@ -33,6 +36,9 @@ export function WithdrawAll({
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
   const cancelRequested = useRef(false);
 
+  // Only while the queue runs: the listener is removed once it ends or is cancelled.
+  useFormNavigationWarning(running, "Withdrawals are still running. Leaving this page stops the rest of the queue.");
+
   const available = withdrawableStreams(streams, walletAddress);
   // Keep showing the queue after it ran, since the refreshed list will drop its streams.
   const listed = running || Object.keys(outcomes).length > 0 ? queue : available;
@@ -44,11 +50,11 @@ export function WithdrawAll({
     setOpen(true);
   };
 
-  const start = async () => {
+  const run = async (targets: StreamView[]) => {
     if (running) return;
     cancelRequested.current = false;
     setRunning(true);
-    for (const stream of queue) {
+    for (const stream of targets) {
       if (cancelRequested.current) {
         setOutcomes((prev) => ({ ...prev, [stream.id]: { state: "skipped" } }));
         continue;
@@ -64,14 +70,46 @@ export function WithdrawAll({
             : err instanceof Error
               ? err.message
               : TX_FAILED_WITHDRAW_MESSAGE;
-        setOutcomes((prev) => ({ ...prev, [stream.id]: { state: "failed", message } }));
+        setOutcomes((prev) => ({
+          ...prev,
+          [stream.id]: { state: "failed", message, timedOut: err instanceof TransactionTimeoutError },
+        }));
       }
     }
     setRunning(false);
     onComplete();
   };
 
+  const start = () => run(queue);
+
+  // Queues only the failed streams that still have something to withdraw. A
+  // stream whose confirmation timed out may have gone through, so the user is
+  // asked to check it before it is queued again.
+  const retry = async () => {
+    const stillAvailable = new Set(available.map((s) => s.id));
+    let targets = queue.filter((s) => outcomes[s.id]?.state === "failed" && stillAvailable.has(s.id));
+    const timedOut = targets.filter((s) => {
+      const outcome = outcomes[s.id];
+      return outcome?.state === "failed" && outcome.timedOut;
+    });
+    if (
+      timedOut.length > 0 &&
+      !window.confirm(
+        `Confirmation timed out for ${timedOut.map((s) => `#${s.id}`).join(", ")}. Check the stream before retrying. Retry anyway?`,
+      )
+    ) {
+      targets = targets.filter((s) => !timedOut.includes(s));
+    }
+    if (targets.length === 0) return;
+    setOutcomes((prev) => ({
+      ...prev,
+      ...Object.fromEntries(targets.map((s) => [s.id, { state: "queued" } as Outcome])),
+    }));
+    await run(targets);
+  };
+
   const finished = !running && Object.values(outcomes).some((o) => o.state !== "queued");
+  const failedCount = Object.values(outcomes).filter((o) => o.state === "failed").length;
 
   return (
     <section aria-label="Withdraw from several streams" className="mb-6">
@@ -117,6 +155,11 @@ export function WithdrawAll({
                 className={buttonClass}
               >
                 Cancel queue
+              </button>
+            )}
+            {!running && failedCount > 0 && (
+              <button type="button" onClick={retry} className={buttonClass}>
+                Retry failed ({failedCount})
               </button>
             )}
             {!running && (

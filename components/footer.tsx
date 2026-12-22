@@ -1,5 +1,6 @@
 import type { JSX } from "react";
 
+import { ClearBrowserData } from "@/components/clear-browser-data";
 import { CopyButton } from "@/components/copy-button";
 import { config } from "@/lib/config";
 import { contractExplorerUrl } from "@/lib/explorer";
@@ -33,6 +34,9 @@ export function Footer(): JSX.Element {
           View on Stellar Expert
           <span className="sr-only"> (opens in a new tab)</span>
         </a>
+      </div>
+      <div className="mx-auto flex max-w-4xl justify-center px-6 pt-3 text-xs text-neutral-500">
+        <ClearBrowserData />
       </div>
     </footer>
   );

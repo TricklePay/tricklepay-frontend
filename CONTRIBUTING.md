@@ -218,7 +218,7 @@ To keep presentation copy easy to review and maintain, user-facing strings are k
 We maintain thorough unit test coverage and end-to-end visual smoke tests.
 
 ### 1. Running Unit Tests (Vitest)
-Unit tests cover pure functions in `lib/` and UI component flows in `components/`:
+Unit tests cover `lib/`, `components/`, `hooks/`, `app/`, `scripts/`, and the root `middleware.ts`:
 ```bash
 npm test
 ```
@@ -325,13 +325,16 @@ If you knowingly need to bypass the pre-commit checks (e.g. for temporary work-i
    first failure. You can still run any of them individually while iterating
    (for example, `npm run lint` — note that lint warnings fail the build via
    `--max-warnings 0`).
-   CI runs `npm run check` directly, so local runs and CI execute the exact same
-   command list in the same order.
+   CI runs lint, typecheck, test and build as separate steps. It does not run
+   `npm run budget` yet, so run `npm run check` locally before pushing.
 
    **Bundle Size Budget (`npm run budget`)**:
    - Limits for first-load JS (gzip level 9, in bytes) per route live in `bundle-budget.json`.
    - `npm run budget` reads `.next/app-build-manifest.json` after `npm run build` and fails if any budgeted route exceeds its limit. There is no override flag or environment variable; raising a budget requires a deliberate edit to `bundle-budget.json`, and the PR must explain why.
    - Use `npm run analyze` to inspect *what* is large in `.next/analyze/`; `npm run budget` enforces *when* first-load JS grows past the limit.
+   - **Measure and set a baseline:** run `npm run build` (with `NEXT_PUBLIC_CONTRACT_ID` set), then `npm run budget`. Each route prints a `PASS` or `FAIL` line with its measured size in bytes. Copy that number into `baselineBytes` for the route and set `limitBytes` about 10% above it. The shipped `baselineBytes: null` and `limitBytes: 512000` are placeholders until this is done.
+   - **Over the limit:** the check prints `FAIL <route>` with the bytes over budget and exits with code 1. Run `npm run analyze` to find the chunk that grew, then remove it or lazy load it (a new dependency is the usual cause). Raise `limitBytes` only when the growth is intended, and explain why in the PR description.
+   - **In CI:** until CI runs `npm run budget`, a failing budget is only caught locally. Once it runs there, it reads the same `bundle-budget.json`, so the steps above apply unchanged.
 
 3. **Commit Message Format**:
    Use conventional commits:
