@@ -68,7 +68,11 @@ See also [Running locally](#running-locally) for the short version,
 - **Wallet connect** via Freighter, with silent session restore and a
   network-mismatch warning.
 - **Dashboard** splitting streams into incoming (you receive) and outgoing
-  (you send).
+  (you send). The status filter, sort and token filter live in the URL; see
+  [docs/dashboard-url-parameters.md](docs/dashboard-url-parameters.md). The
+  lists refresh in the background; see
+  [docs/dashboard-refresh.md](docs/dashboard-refresh.md). The search box is
+  described in [docs/dashboard-search.md](docs/dashboard-search.md).
 - **Live balances** — a streaming stream's withdrawable amount is recomputed
   every second client-side, using the same linear vesting math as the contract,
   so it climbs in real time without polling.
@@ -86,7 +90,7 @@ See also [Running locally](#running-locally) for the short version,
 - **Reduced-motion support** — visitors with the OS-level "reduce motion" preference enabled get all animations and transitions (skeleton shimmer, spinners, progress pulses, hover/focus transitions) collapsed to a single frame, app-wide (`prefers-reduced-motion` in `app/globals.css`).
 - **Light theme toggle** — a header button flips the whole app between dark (default) and light, persisted in `localStorage` and applied before first paint to avoid a flash of the wrong theme. See `components/theme-toggle.tsx`, `components/theme-provider.tsx`, and `lib/theme.ts`.
 - **Freshness indicator** — each dashboard list shows "Updated N seconds/minutes/hours ago" next to its Refresh button, from the timestamp of that list's own last successful fetch (`hooks/use-stream-page.ts`'s `lastUpdated`). It ticks as time passes, updates immediately after any refresh (manual, background, or load-more), and is in a polite live region so the elapsed time is announced to assistive technology without interrupting.
-- **CSV export** — "Export CSV" next to each dashboard list downloads the currently visible streams (respecting the active filter) as a spreadsheet, built client-side with no server call. Amounts and times are written as exact strings (`lib/csv.ts`, `lib/format.ts`, `lib/timezone.ts`), never through `Number()`, so a balance beyond `Number.MAX_SAFE_INTEGER` is never silently rounded.
+- **CSV export** — "Export CSV" next to each dashboard list downloads the currently visible streams (respecting the active filter) as a spreadsheet, built client-side with no server call. Amounts and times are written as exact strings (`lib/csv.ts`, `lib/format.ts`, `lib/timezone.ts`), never through `Number()`, so a balance beyond `Number.MAX_SAFE_INTEGER` is never silently rounded. See [docs/dashboard-csv-export.md](docs/dashboard-csv-export.md) for the columns, units and encoding.
 - **Withdraw all** - a button on the dashboard queues one withdrawal per incoming stream that has something available and signs them one at a time. See [docs/withdraw-all.md](docs/withdraw-all.md).
 - **Upcoming withdrawals** - a list of the cliffs and ends in the next 30 days across incoming streams, with the projected withdrawable amount at each date and an option to export it as a calendar file. See [components/withdrawal-timeline.tsx](components/withdrawal-timeline.tsx).
 - **Withdrawal notification** - an opt-in browser notification when a stream's withdrawable amount first reaches a threshold, with nothing sent to a server. See [docs/withdrawal-notifications.md](docs/withdrawal-notifications.md).
