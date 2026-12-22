@@ -100,9 +100,15 @@ const EVENT_CSV_COLUMNS = [
   "Amount",
   "Recipient Amount",
   "Sender Refund",
+  "Running Withdrawn Total",
 ] as const;
 
-function eventRow(event: StreamEvent, streamToken: string, decimals: number): string[] {
+function eventRow(
+  event: StreamEvent,
+  streamToken: string,
+  decimals: number,
+  runningWithdrawnTotal: string = "",
+): string[] {
   const exact = (raw?: string | null) => (raw != null ? formatAmount(raw, decimals) : "");
   return [
     event.eventId,
@@ -116,6 +122,7 @@ function eventRow(event: StreamEvent, streamToken: string, decimals: number): st
     exact(event.totalAmount ?? event.amount),
     exact(event.recipientAmount),
     exact(event.senderRefund),
+    runningWithdrawnTotal,
   ];
 }
 
@@ -129,6 +136,17 @@ export function eventsToCsv(
   streamToken: string,
   decimals: number = 7,
 ): string {
-  const rows = [[...EVENT_CSV_COLUMNS], ...events.map((e) => eventRow(e, streamToken, decimals))];
+  let cumulative = 0n;
+  const rows = [
+    [...EVENT_CSV_COLUMNS],
+    ...events.map((e) => {
+      let running = "";
+      if (e.kind === "withdrawn" && e.amount != null) {
+        cumulative += BigInt(e.amount);
+        running = formatAmount(cumulative.toString(), decimals);
+      }
+      return eventRow(e, streamToken, decimals, running);
+    }),
+  ];
   return rows.map((row) => row.map(escapeCsvField).join(",")).join("\r\n") + "\r\n";
 }
