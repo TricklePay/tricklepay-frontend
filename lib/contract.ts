@@ -32,6 +32,8 @@
 export {
   createStream,
   estimateCreateStreamFee,
+  createStreams,
+  estimateCreateStreamsFee,
   withdraw,
   withdrawAmount,
   withdrawTo,

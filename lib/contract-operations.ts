@@ -8,7 +8,7 @@ import type { Contract } from "@stellar/stellar-sdk";
 import { invoke } from "@/lib/contract-invoke";
 import { server } from "@/lib/contract-network";
 import { buildAndPrepareTransaction } from "@/lib/contract-transaction";
-import type { CreateStreamParams, TxStage } from "@/types/contract";
+import type { CreateStreamParams, CreateStreamsParams, TxStage } from "@/types/contract";
 
 // Builds the create_stream contract call. Shared by the real invocation and
 // the fee estimate so both simulate exactly the same operation.
@@ -23,6 +23,58 @@ function createStreamOperation(contract: Contract, params: CreateStreamParams): 
     nativeToScVal(params.endTime, { type: "u64" }),
     nativeToScVal(params.cliffTime, { type: "u64" }),
   );
+}
+
+// Builds the create_streams contract call. Each entry is the contract's
+// StreamInput struct, which Soroban encodes as a map with its field names as
+// symbol keys in alphabetical order.
+function createStreamsOperation(contract: Contract, params: CreateStreamsParams): xdr.Operation {
+  const entries = params.entries.map((entry) =>
+    xdr.ScVal.scvMap([
+      new xdr.ScMapEntry({
+        key: xdr.ScVal.scvSymbol("cliff_time"),
+        val: nativeToScVal(entry.cliffTime, { type: "u64" }),
+      }),
+      new xdr.ScMapEntry({
+        key: xdr.ScVal.scvSymbol("end_time"),
+        val: nativeToScVal(entry.endTime, { type: "u64" }),
+      }),
+      new xdr.ScMapEntry({
+        key: xdr.ScVal.scvSymbol("recipient"),
+        val: new Address(entry.recipient).toScVal(),
+      }),
+      new xdr.ScMapEntry({
+        key: xdr.ScVal.scvSymbol("start_time"),
+        val: nativeToScVal(entry.startTime, { type: "u64" }),
+      }),
+      new xdr.ScMapEntry({
+        key: xdr.ScVal.scvSymbol("total_amount"),
+        val: nativeToScVal(entry.totalAmount, { type: "i128" }),
+      }),
+    ]),
+  );
+  return contract.call(
+    "create_streams",
+    new Address(params.sender).toScVal(),
+    new Address(params.token).toScVal(),
+    xdr.ScVal.scvVec(entries),
+  );
+}
+
+/** Creates up to 20 streams from one sender and token in a single transaction. */
+export async function createStreams(
+  params: CreateStreamsParams,
+  onStageChange?: (stage: TxStage) => void,
+): Promise<string> {
+  return invoke(params.sender, (contract) => createStreamsOperation(contract, params), onStageChange);
+}
+
+/** Best-effort fee estimate, in stroops, for one `create_streams` batch. Nothing is signed. */
+export async function estimateCreateStreamsFee(params: CreateStreamsParams): Promise<bigint> {
+  const prepared = await buildAndPrepareTransaction(server(), params.sender, (contract) =>
+    createStreamsOperation(contract, params),
+  );
+  return BigInt(prepared.fee);
 }
 
 export async function createStream(
