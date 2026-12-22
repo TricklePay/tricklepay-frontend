@@ -20,7 +20,7 @@ import { useNow } from "@/hooks/use-now";
 import { useTokenDecimals } from "@/hooks/use-token-decimals";
 import { OUTLINE_BUTTON } from "@/lib/button-classes";
 import { downloadIcs, streamToIcs } from "@/lib/calendar";
-import { formatTime, formatTokenAmount } from "@/lib/format";
+import { formatStreamReference, formatTime, formatTokenAmount } from "@/lib/format";
 import { formatSchedule, NO_CLIFF_LABEL } from "@/lib/schedule";
 import { navigateBack } from "@/lib/scroll";
 import { isStreamRecipient, isStreamSender } from "@/lib/stream-role";
@@ -93,6 +93,7 @@ export function StreamDetail({
   // useAccrual never ticks.
   useNow();
   const schedule = formatSchedule(stream);
+  const reference = formatStreamReference(stream.reference);
   const cliffPosition = cliffPositionBps(
     BigInt(stream.startTime),
     BigInt(stream.endTime),
@@ -229,6 +230,14 @@ export function StreamDetail({
           countdown={schedule.cliff?.countdown}
           utc={schedule.cliff?.utc}
         />
+        {reference && (
+          <Field
+            label="Reference"
+            value={reference.text}
+            mono={reference.isHex}
+            copyValue={reference.text}
+          />
+        )}
       </dl>
       <p className="mt-2 text-xs text-neutral-500">
         Times above are shown in your local timezone —{" "}

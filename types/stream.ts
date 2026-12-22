@@ -63,6 +63,9 @@ export interface StreamView {
    * 10000 basis points = 100% completion.
    */
   progress: number;
+
+  /** Optional stream reference up to 64 bytes, hex-encoded */
+  reference?: string | null;
 }
 
 // A page of streams. `total` is the number of streams matching the query across
@@ -98,10 +101,18 @@ export interface StreamEvent {
   sender?: string | null;
   /** Recipient address for created/withdrawn/cancelled events, or the new recipient for recipient_transferred */
   recipient?: string | null;
+  /** Destination address for withdrawn events when sent elsewhere, if present */
+  destination?: string | null;
+  /** Previous recipient address for recipient_transferred events, if present */
+  oldRecipient?: string | null;
+  /** New recipient address for recipient_transferred events, if present */
+  newRecipient?: string | null;
   /** Token contract address for created events, if present */
   token?: string | null;
   /** Total amount for created events, or the new total for topped_up, in base units as a decimal string */
   totalAmount?: string | null;
+  /** Updated total amount for topped_up events, in base units as a decimal string */
+  newTotalAmount?: string | null;
   /** Withdrawn amount for withdrawal events, or the added amount for topped_up, in base units as a decimal string */
   amount?: string | null;
   /** Recipient payout for cancellation events, in base units as a decimal string */

@@ -30,20 +30,34 @@ function formatEventAmounts(event: StreamEvent, streamToken: string): string | n
 
   if (event.kind === "withdrawn") {
     if (event.amount != null) {
-      return formatTokenAmount(event.amount, token);
+      const base = formatTokenAmount(event.amount, token);
+      if (event.destination && event.destination !== event.recipient) {
+        return `${base} · Sent to ${event.destination}`;
+      }
+      return base;
     }
     return null;
   }
 
   if (event.kind === "topped_up") {
+    const parts: string[] = [];
     if (event.amount != null) {
-      return `${formatTokenAmount(event.amount, token)} added`;
+      parts.push(`+${formatTokenAmount(event.amount, token)}`);
     }
-    return null;
+    const newTotal = event.newTotalAmount ?? event.totalAmount;
+    if (newTotal != null) {
+      parts.push(`New total ${formatTokenAmount(newTotal, token)}`);
+    }
+    return parts.length > 0 ? parts.join(" · ") : null;
   }
 
   if (event.kind === "recipient_transferred") {
-    return event.recipient != null ? `to ${truncateAddress(event.recipient)}` : null;
+    const fromAddr = event.oldRecipient ?? event.sender;
+    const toAddr = event.newRecipient ?? event.recipient;
+    const parts: string[] = [];
+    if (fromAddr) parts.push(`From ${fromAddr}`);
+    if (toAddr) parts.push(`To ${toAddr}`);
+    return parts.length > 0 ? parts.join(" · ") : null;
   }
 
   const parts: string[] = [];

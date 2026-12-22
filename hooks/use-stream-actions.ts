@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useAccrual } from "@/hooks/use-accrual";
 import { parseHumanAmount, withdrawalAmountError } from "@/lib/amount";
-import { cancel, withdraw, withdrawAmount, withdrawTo, confirmTransaction, TransactionTimeoutError } from "@/lib/contract";
+import { cancel, transferRecipient, withdraw, withdrawAmount, withdrawTo, confirmTransaction, TransactionTimeoutError } from "@/lib/contract";
 import {
   TX_CONFIRMATION_TIMED_OUT_AGAIN_MESSAGE,
   TX_CONFIRMATION_TIMED_OUT_SUBMITTED_MESSAGE,
@@ -14,6 +14,7 @@ import {
 } from "@/lib/contract-messages";
 import { config } from "@/lib/config";
 import { formatAmount } from "@/lib/format";
+import { transferRecipientAddressError } from "@/lib/stream-actions";
 import { DEFAULT_TOKEN_DECIMALS, getCachedTokenDecimals } from "@/lib/token-decimals";
 import { withdrawDestinationError } from "@/lib/withdraw-destination";
 import type { TxStage } from "@/types/contract";
@@ -34,7 +35,7 @@ function parseAmount(human: string, decimals: number): bigint | null {
 export interface StreamActionsState {
   withdrawable: bigint;
   nothingToWithdraw: boolean;
-  busy: "withdraw" | "cancel" | null;
+  busy: "withdraw" | "cancel" | "transfer" | null;
   stage: TxStage | null;
   timeoutHash: string | null;
   error: string | null;
@@ -44,12 +45,19 @@ export interface StreamActionsState {
   destinationInput: string;
   destinationError: string | null;
   confirmingCancel: boolean;
+  transferInput: string;
+  transferError: string | null;
+  confirmingTransfer: boolean;
   changeDestination: (value: string) => void;
   changeAmount: (value: string) => void;
   blurAmount: () => void;
   setMaxAmount: () => void;
+  changeTransferInput: (value: string) => void;
+  openTransferConfirm: () => void;
+  closeTransferConfirm: () => void;
   runWithdraw: () => Promise<void>;
   runCancel: () => Promise<void>;
+  runTransfer: () => Promise<void>;
   recoverTimeout: () => Promise<void>;
   openCancelConfirm: () => void;
   closeCancelConfirm: () => void;
@@ -65,7 +73,7 @@ export function useStreamActions(
   walletAddress: string | null,
   onComplete: () => void,
 ): StreamActionsState {
-  const [busy, setBusy] = useState<"withdraw" | "cancel" | null>(null);
+  const [busy, setBusy] = useState<"withdraw" | "cancel" | "transfer" | null>(null);
   const [stage, setStage] = useState<TxStage | null>(null);
   const [timeoutHash, setTimeoutHash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +82,9 @@ export function useStreamActions(
   const [destinationInput, setDestinationInput] = useState("");
   const [destinationError, setDestinationError] = useState<string | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [transferInput, setTransferInput] = useState("");
+  const [transferError, setTransferError] = useState<string | null>(null);
+  const [confirmingTransfer, setConfirmingTransfer] = useState(false);
   const [lastTxHash, setLastTxHash] = useState<string | null>(null);
   const accrual = useAccrual(stream);
   const decimals = getCachedTokenDecimals(stream.token) ?? DEFAULT_TOKEN_DECIMALS;
@@ -205,6 +216,59 @@ export function useStreamActions(
     }
   }
 
+  function changeTransferInput(value: string) {
+    setTransferInput(value);
+    setTransferError(value.trim() ? transferRecipientAddressError(value, stream) : null);
+  }
+
+  function openTransferConfirm() {
+    const err = transferRecipientAddressError(transferInput, stream);
+    setTransferError(err);
+    if (!err) setConfirmingTransfer(true);
+  }
+
+  function closeTransferConfirm() {
+    setConfirmingTransfer(false);
+  }
+
+  async function runTransfer() {
+    if (busy !== null || !walletAddress) return;
+    const err = transferRecipientAddressError(transferInput, stream);
+    if (err) {
+      setTransferError(err);
+      setConfirmingTransfer(false);
+      return;
+    }
+    setBusy("transfer");
+    setStage("preparing");
+    setError(null);
+    setLastTxHash(null);
+    try {
+      const hash = await transferRecipient(
+        walletAddress,
+        BigInt(stream.id),
+        transferInput.trim(),
+        (s) => setStage(s),
+      );
+      setLastTxHash(hash);
+      setTimeoutHash(null);
+      setTransferInput("");
+      setTransferError(null);
+      onComplete();
+    } catch (err) {
+      if (err instanceof TransactionTimeoutError) {
+        setTimeoutHash(err.txHash);
+        setError(TX_CONFIRMATION_TIMED_OUT_SUBMITTED_MESSAGE);
+      } else {
+        setError(err instanceof Error ? err.message : "Failed to transfer recipient role.");
+      }
+    } finally {
+      setBusy(null);
+      setStage(null);
+      setConfirmingTransfer(false);
+    }
+  }
+
   async function recoverTimeout() {
     if (!timeoutHash) return;
     setBusy("withdraw");
@@ -240,12 +304,19 @@ export function useStreamActions(
     destinationInput,
     destinationError,
     confirmingCancel,
+    transferInput,
+    transferError,
+    confirmingTransfer,
     changeDestination,
     changeAmount,
     blurAmount,
     setMaxAmount,
+    changeTransferInput,
+    openTransferConfirm,
+    closeTransferConfirm,
     runWithdraw,
     runCancel,
+    runTransfer,
     recoverTimeout,
     openCancelConfirm: () => setConfirmingCancel(true),
     closeCancelConfirm: () => setConfirmingCancel(false),

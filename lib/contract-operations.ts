@@ -216,6 +216,24 @@ export async function cancel(
   );
 }
 
+export async function transferRecipient(
+  caller: string,
+  streamId: bigint,
+  newRecipient: string,
+  onStageChange?: (stage: TxStage) => void,
+): Promise<string> {
+  return invoke(
+    caller,
+    (contract) =>
+      contract.call(
+        "transfer_recipient",
+        nativeToScVal(streamId, { type: "u64" }),
+        new Address(newRecipient).toScVal(),
+      ),
+    onStageChange,
+  );
+}
+
 function topupOperation(contract: Contract, streamId: bigint, amount: bigint): xdr.Operation {
   return contract.call(
     "topup_stream",

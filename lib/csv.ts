@@ -116,6 +116,7 @@ const EVENT_CSV_COLUMNS = [
   "Amount",
   "Recipient Amount",
   "Sender Refund",
+  "Destination",
   "Running Withdrawn Total",
 ] as const;
 
@@ -139,6 +140,7 @@ function eventRow(
     exact(event.kind === "topped_up" ? event.amount : (event.totalAmount ?? event.amount)),
     exact(event.recipientAmount),
     exact(event.senderRefund),
+    event.destination ?? "",
     runningWithdrawnTotal,
   ];
 }

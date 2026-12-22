@@ -140,6 +140,14 @@ export function parseStreamView(value: unknown, path = "response"): StreamView {
     fail(`${path}.progress`, "must be a finite number", progress);
   }
 
+  if (
+    value.reference !== undefined &&
+    value.reference !== null &&
+    typeof value.reference !== "string"
+  ) {
+    fail(`${path}.reference`, "must be a string", value.reference);
+  }
+
   return value as unknown as StreamView;
 }
 
@@ -197,7 +205,7 @@ export function parseStreamEvent(value: unknown, path = "response"): StreamEvent
 
   requireString(value, "txHash", path);
 
-  for (const key of ["sender", "recipient", "token"]) {
+  for (const key of ["sender", "recipient", "destination", "oldRecipient", "newRecipient", "token"]) {
     const field = value[key];
     if (field !== undefined && field !== null && typeof field !== "string") {
       fail(`${path}.${key}`, "must be a string or null", field);
@@ -206,6 +214,7 @@ export function parseStreamEvent(value: unknown, path = "response"): StreamEvent
 
   for (const key of [
     "totalAmount",
+    "newTotalAmount",
     "amount",
     "recipientAmount",
     "senderRefund",
