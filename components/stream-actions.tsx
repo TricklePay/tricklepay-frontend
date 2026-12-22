@@ -59,6 +59,9 @@ export function StreamActions({ stream, walletAddress, onComplete }: Props): JSX
           token={stream.token}
           amountInput={actions.amountInput}
           amountError={actions.amountError}
+          destinationInput={actions.destinationInput}
+          destinationError={actions.destinationError}
+          onDestinationChange={actions.changeDestination}
           blockedReason={actions.nothingToWithdraw ? blockedReason(stream) : null}
           busy={busy}
           withdrawing={actions.busy === "withdraw"}

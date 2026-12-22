@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 
+import { FOCUS_RING, OUTLINE_BUTTON } from "@/lib/button-classes";
 import { streamHrefForInput } from "@/lib/validation";
 
 /** A small box on the dashboard that opens a stream by its id. */
@@ -32,7 +33,7 @@ export function GoToStream({ onGo }: { onGo: (href: string) => void }) {
       </label>
       <button
         type="submit"
-        className="inline-flex items-center justify-center min-h-[44px] rounded border border-neutral-700 px-3 py-2 text-xs text-neutral-300 hover:border-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2"
+        className={`${OUTLINE_BUTTON} ${FOCUS_RING} text-neutral-300 hover:border-neutral-500 focus-visible:ring-offset-2`}
       >
         Go
       </button>

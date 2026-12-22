@@ -4,6 +4,12 @@
 // API while the tab is open. No server is involved. See
 // docs/withdrawal-notifications.md.
 
+import {
+  readLocalStorage,
+  removeLocalStorage,
+  writeLocalStorage,
+} from "@/lib/storage";
+
 const STORAGE_PREFIX = "tricklepay-withdraw-notify:";
 
 export function notifyStorageKey(streamId: string): string {
@@ -11,21 +17,13 @@ export function notifyStorageKey(streamId: string): string {
 }
 
 export function readNotifyOptIn(streamId: string): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(notifyStorageKey(streamId)) === "1";
-  } catch {
-    return false;
-  }
+  return readLocalStorage(notifyStorageKey(streamId)) === "1";
 }
 
 export function writeNotifyOptIn(streamId: string, enabled: boolean): void {
-  try {
-    if (enabled) window.localStorage.setItem(notifyStorageKey(streamId), "1");
-    else window.localStorage.removeItem(notifyStorageKey(streamId));
-  } catch {
-    // Storage can be unavailable (private mode); the opt-in just won't persist.
-  }
+  const key = notifyStorageKey(streamId);
+  if (enabled) writeLocalStorage(key, "1");
+  else removeLocalStorage(key);
 }
 
 /**

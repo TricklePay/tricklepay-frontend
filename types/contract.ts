@@ -11,6 +11,23 @@ export interface CreateStreamParams {
   startTime: bigint;
   endTime: bigint;
   cliffTime: bigint;
+  reference?: string;
+}
+
+/** One stream of a `create_streams` batch; the sender and token are shared by the batch. */
+export interface StreamEntry {
+  recipient: string;
+  totalAmount: bigint;
+  startTime: bigint;
+  endTime: bigint;
+  cliffTime: bigint;
+}
+
+/** Parameters for creating several streams at once, matching the contract's create_streams entry point. */
+export interface CreateStreamsParams {
+  sender: string;
+  token: string;
+  entries: StreamEntry[];
 }
 
 /** A stage in the build -> sign -> submit -> confirm lifecycle of a contract invocation. */

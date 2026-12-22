@@ -13,6 +13,7 @@
 import { formatAmount } from "@/lib/format";
 import { formatUtcFromUnixSeconds, isBeyondDateRange } from "@/lib/timezone";
 import { getCachedTokenDecimals } from "@/lib/token-decimals";
+import { getCachedTokenMetadata, KNOWN_TOKEN_METADATA } from "@/lib/token-metadata";
 import type { StreamEvent, StreamView } from "@/types/stream";
 
 const CSV_COLUMNS = [
@@ -30,6 +31,7 @@ const CSV_COLUMNS = [
   "End Time (UTC)",
   "Cliff Time (UTC)",
   "Decimals",
+  "Token Symbol",
 ] as const;
 
 /**
@@ -56,6 +58,12 @@ function csvTime(unixSeconds: string): string {
   return isBeyondDateRange(unixSeconds) ? unixSeconds : formatUtcFromUnixSeconds(unixSeconds);
 }
 
+// The symbol when it is known (cached or built in), otherwise an empty cell.
+function tokenSymbol(token: string): string {
+  const address = token.trim();
+  return (getCachedTokenMetadata(address) ?? KNOWN_TOKEN_METADATA[address])?.symbol ?? "";
+}
+
 function streamRow(stream: StreamView): string[] {
   // falls back to 7 until the token's decimals have been read
   const decimals = getCachedTokenDecimals(stream.token) ?? 7;
@@ -74,6 +82,7 @@ function streamRow(stream: StreamView): string[] {
     csvTime(stream.endTime),
     csvTime(stream.cliffTime),
     String(decimals),
+    tokenSymbol(stream.token),
   ];
 }
 
@@ -101,9 +110,15 @@ const EVENT_CSV_COLUMNS = [
   "Recipient Amount",
   "Sender Refund",
   "Destination",
+  "Running Withdrawn Total",
 ] as const;
 
-function eventRow(event: StreamEvent, streamToken: string, decimals: number): string[] {
+function eventRow(
+  event: StreamEvent,
+  streamToken: string,
+  decimals: number,
+  runningWithdrawnTotal: string = "",
+): string[] {
   const exact = (raw?: string | null) => (raw != null ? formatAmount(raw, decimals) : "");
   return [
     event.eventId,
@@ -114,10 +129,12 @@ function eventRow(event: StreamEvent, streamToken: string, decimals: number): st
     event.txHash,
     event.token ?? streamToken,
     // A created event carries totalAmount, a withdrawn event carries amount.
-    exact(event.totalAmount ?? event.amount),
+    // A top-up carries both; its amount is what was added.
+    exact(event.kind === "topped_up" ? event.amount : (event.totalAmount ?? event.amount)),
     exact(event.recipientAmount),
     exact(event.senderRefund),
     event.destination ?? "",
+    runningWithdrawnTotal,
   ];
 }
 
@@ -131,6 +148,17 @@ export function eventsToCsv(
   streamToken: string,
   decimals: number = 7,
 ): string {
-  const rows = [[...EVENT_CSV_COLUMNS], ...events.map((e) => eventRow(e, streamToken, decimals))];
+  let cumulative = 0n;
+  const rows = [
+    [...EVENT_CSV_COLUMNS],
+    ...events.map((e) => {
+      let running = "";
+      if (e.kind === "withdrawn" && e.amount != null) {
+        cumulative += BigInt(e.amount);
+        running = formatAmount(cumulative.toString(), decimals);
+      }
+      return eventRow(e, streamToken, decimals, running);
+    }),
+  ];
   return rows.map((row) => row.map(escapeCsvField).join(",")).join("\r\n") + "\r\n";
 }

@@ -32,8 +32,12 @@
 export {
   createStream,
   estimateCreateStreamFee,
+  createStreams,
+  estimateCreateStreamsFee,
   withdraw,
   withdrawAmount,
+  withdrawTo,
+  withdrawMany,
   cancel,
   transferRecipient,
 } from "@/lib/contract-operations";

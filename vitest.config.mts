@@ -38,6 +38,8 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text", "html", "lcov", "json-summary"],
       reportsDirectory: "./coverage",
+      // Deliberately low starting floor; raise it as untested files get covered.
+      thresholds: { lines: 20, functions: 20, branches: 20, statements: 20 },
       include: ["lib/**/*.ts", "lib/**/*.tsx", "components/**/*.ts", "components/**/*.tsx", "hooks/**/*.ts", "hooks/**/*.tsx", "app/**/*.ts", "app/**/*.tsx", "scripts/**/*.{js,mjs,ts}", "middleware.ts"],
       exclude: ["**/*.test.ts", "**/*.test.tsx", "**/*.d.ts"],
     },

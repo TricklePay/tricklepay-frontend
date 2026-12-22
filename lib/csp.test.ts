@@ -38,4 +38,14 @@ describe("buildCsp", () => {
     expect(sources).toContain("'self'");
     expect(new Set(sources).size).toBe(sources.length);
   });
+
+  it("adds report-uri and report-to only when a report URI is provided", () => {
+    const withoutReport = buildCsp(NONCE, HASH, true, "");
+    expect(withoutReport).not.toContain("report-uri");
+    expect(withoutReport).not.toContain("report-to");
+
+    const withReport = buildCsp(NONCE, HASH, true, "https://csp.example.com/report");
+    expect(withReport).toContain("report-uri https://csp.example.com/report");
+    expect(withReport).toContain("report-to csp-endpoint");
+  });
 });

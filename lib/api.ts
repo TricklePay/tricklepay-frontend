@@ -66,6 +66,8 @@ export interface ListStreamsParams {
   includeTotal?: boolean;
   /** Restricts the list to these stream ids. */
   ids?: string[];
+  /** Filter streams by external reference / invoice number. */
+  reference?: string;
 }
 
 /** Shared contract for stream reads. Both the real backend client below and
@@ -364,6 +366,7 @@ export async function listStreams(
   if (params.offset !== undefined) url.searchParams.set("offset", String(params.offset));
   if (params.cursor !== undefined) url.searchParams.set("cursor", params.cursor);
   if (params.ids && params.ids.length > 0) url.searchParams.set("ids", params.ids.join(","));
+  if (params.reference) url.searchParams.set("reference", params.reference);
   if (params.includeTotal !== undefined) {
     url.searchParams.set("includeTotal", String(params.includeTotal));
   }

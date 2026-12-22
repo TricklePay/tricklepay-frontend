@@ -1,7 +1,7 @@
 {
   "extends": "lighthouse:default",
   "settings": {
-    "onlyCategories": ["accessibility", "best-practices"],
+    "onlyCategories": ["accessibility", "best-practices", "performance"],
     "formFactor": "desktop",
     "screenEmulation": {
       "mobile": false,

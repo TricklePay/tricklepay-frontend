@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Weekly run on the default branch, so a new release of a dependency that
+  # breaks the build shows up even when nobody pushes. GitHub sends a
+  # notification when a scheduled run fails.
+  schedule:
+    - cron: "0 6 * * 1"
 
 # Restrict the default GITHUB_TOKEN to read-only repository contents; none of the
 # CI jobs comment on PRs, write checks, or push commits.
@@ -54,11 +59,62 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-
 
+      # Report only until the tree has been formatted in a commit of its own. Then remove
+      # continue-on-error so that unformatted files fail the build.
+      - run: npm run format:check
+        continue-on-error: true
+
       - run: npm run lint
 
       - run: npm run typecheck
 
-      - run: npm test
+      - name: Run tests
+        env:
+          NO_COLOR: "1"
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee "$RUNNER_TEMP/vitest.log"
+
+      - name: Summarise Vitest results
+        if: always()
+        run: |
+          {
+            echo "### Vitest (Node ${{ matrix.node-version }})"
+            echo '```'
+            grep -E 'FAIL|Test Files|Tests +[0-9]' "$RUNNER_TEMP/vitest.log" | tail -n 100 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # @vitest/coverage-v8 is not in package-lock.json, so add it for this run
+      # only, at the same version as the installed vitest.
+      - name: Run unit tests with coverage
+        if: matrix.node-version == '22'
+        env:
+          NO_COLOR: "1"
+        run: |
+          set -o pipefail
+          VITEST_VERSION=$(node -p "require('./node_modules/vitest/package.json').version")
+          npm install --no-save --ignore-scripts "@vitest/coverage-v8@$VITEST_VERSION"
+          npm run test:coverage 2>&1 | tee "$RUNNER_TEMP/coverage.log"
+
+      - name: Write coverage table to the job summary
+        if: always() && matrix.node-version == '22'
+        run: |
+          {
+            echo "### Coverage"
+            echo '```'
+            sed -n '/Coverage report/,$p' "$RUNNER_TEMP/coverage.log" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload lcov report
+        if: always() && matrix.node-version == '22'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage-lcov
+          path: coverage/lcov.info
+          retention-days: 7
+          if-no-files-found: ignore
 
       - run: npm run build
         env:
@@ -121,8 +177,8 @@ jobs:
       - run: npm run test:e2e -- e2e/visual-smoke.spec.ts --project=chromium
 
   e2e:
-    # Run the full end-to-end suite on pull requests without gating pushes to main.
-    if: github.event_name == 'pull_request'
+    # Run the full end-to-end suite on pull requests and the weekly run, without gating pushes to main.
+    if: github.event_name == 'pull_request' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     # Allow time for browser setup, Next.js on-demand route compilation, and sequential retries.
     timeout-minutes: 25
@@ -154,11 +210,25 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Run Playwright end-to-end tests
-        run: npm run test:e2e
+        run: |
+          set -o pipefail
+          npm run test:e2e 2>&1 | tee "$RUNNER_TEMP/playwright.log"
         env:
           CI: "true"
+          NO_COLOR: "1"
+
+      - name: Summarise Playwright results
+        if: always()
+        run: |
+          {
+            echo "### Playwright"
+            echo '```'
+            grep -E '^ +([0-9]+\) |[0-9]+ (passed|failed|flaky|skipped))' "$RUNNER_TEMP/playwright.log" | head -n 100 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Playwright HTML report
+        id: playwright-report
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -168,6 +238,12 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      - name: Link the Playwright report
+        if: failure() && steps.playwright-report.outputs.artifact-url != ''
+        env:
+          REPORT_URL: ${{ steps.playwright-report.outputs.artifact-url }}
+        run: echo "[Playwright report]($REPORT_URL)" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload Playwright traces
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -176,6 +252,39 @@ jobs:
           path: test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  security-headers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts
+
+      - name: Build production app
+        run: npm run build
+        env:
+          NEXT_PUBLIC_MOCK_API: "true"
+          NEXT_PUBLIC_CONTRACT_ID: "CA3D5KRYM6CB7OWQ6TWYRR3Z4T7GNZLKERYNZGGA5SOAOPIFY6YQGAXE"
+
+      - name: Check the security headers
+        run: |
+          npm run start -- --port 3000 > /tmp/next-start.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          if ! curl -fsS --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:3000 > /dev/null; then
+            cat /tmp/next-start.log
+            exit 1
+          fi
+
+          node scripts/check-security-headers.mjs http://127.0.0.1:3000
 
   lighthouse:
     runs-on: ubuntu-latest

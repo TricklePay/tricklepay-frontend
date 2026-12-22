@@ -28,6 +28,7 @@ const nextConfig: NextConfig = {
           // X-Frame-Options, which is what actually stops a stream-cancel or
           // withdraw button from being clickjacked inside a hidden iframe.
           { key: "X-Frame-Options", value: "DENY" },
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           // The app never needs these browser features, so deny them outright.

@@ -100,4 +100,40 @@ describe("stream-total", () => {
       expect(formatStreamsTotal(streams)).toBe("1 XLM, 2");
     });
   });
+
+  describe("withdrawable totals", () => {
+    it("sums withdrawable per token, not totalAmount", () => {
+      const streams = [
+        makeStream({ token: XLM_TOKEN, totalAmount: "100000000", withdrawable: "10000000" }), // 1 XLM
+        makeStream({ token: XLM_TOKEN, totalAmount: "100000000", withdrawable: "25000000" }), // 2.5 XLM
+        makeStream({ token: UNKNOWN_TOKEN, totalAmount: "900000000", withdrawable: "30000000" }), // 3
+      ];
+
+      const totals = computeStreamTotals(streams, "withdrawable");
+      expect(totals).toHaveLength(2);
+      expect(totals.find((t) => t.token === XLM_TOKEN)?.formatted).toBe("3.5 XLM");
+      expect(totals.find((t) => t.token === UNKNOWN_TOKEN)?.formatted).toBe("3");
+      expect(formatStreamsTotal(streams, "withdrawable")).toBe("3.5 XLM, 3");
+    });
+
+    it("returns '0' when nothing is withdrawable", () => {
+      const streams = [
+        makeStream({ totalAmount: "100000000", withdrawable: "0" }),
+        makeStream({ token: UNKNOWN_TOKEN, totalAmount: "100000000", withdrawable: "0" }),
+      ];
+
+      expect(computeStreamTotals(streams, "withdrawable")).toEqual([]);
+      expect(formatStreamsTotal(streams, "withdrawable")).toBe("0");
+    });
+
+    it("ignores malformed withdrawable values", () => {
+      const streams = [
+        makeStream({ withdrawable: "10000000" }),
+        makeStream({ withdrawable: "oops" }),
+        makeStream({ withdrawable: undefined as unknown as string }),
+      ];
+
+      expect(formatStreamsTotal(streams, "withdrawable")).toBe("1 XLM");
+    });
+  });
 });

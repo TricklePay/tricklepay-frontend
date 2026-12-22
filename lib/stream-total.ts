@@ -1,6 +1,9 @@
 import { formatAmount, formatTokenAmount } from "@/lib/format";
 import type { StreamView } from "@/types/stream";
 
+/** The stream amount a total is summed over. */
+export type TotalField = "totalAmount" | "withdrawable";
+
 export interface TokenTotal {
   token: string;
   total: bigint;
@@ -8,12 +11,16 @@ export interface TokenTotal {
 }
 
 /**
- * Aggregates stream amounts grouped by token contract.
+ * Aggregates stream amounts grouped by token contract. `field` picks which
+ * amount to sum: `totalAmount` (default) or `withdrawable`.
  *
  * Safely handles missing amounts or non-numeric values without throwing,
  * maintaining BigInt precision for 128-bit Soroban stream values.
  */
-export function computeStreamTotals(streams: StreamView[]): TokenTotal[] {
+export function computeStreamTotals(
+  streams: StreamView[],
+  field: TotalField = "totalAmount",
+): TokenTotal[] {
   if (!Array.isArray(streams) || streams.length === 0) {
     return [];
   }
@@ -21,12 +28,12 @@ export function computeStreamTotals(streams: StreamView[]): TokenTotal[] {
   const totalsByToken = new Map<string, bigint>();
 
   for (const stream of streams) {
-    if (!stream || stream.totalAmount === undefined || stream.totalAmount === null) {
+    if (!stream || stream[field] === undefined || stream[field] === null) {
       continue;
     }
 
     try {
-      const amount = BigInt(stream.totalAmount);
+      const amount = BigInt(stream[field]);
       if (amount <= 0n) continue;
 
       const token = stream.token ? stream.token.trim() : "";
@@ -57,8 +64,11 @@ export function computeStreamTotals(streams: StreamView[]): TokenTotal[] {
  * For multi-token lists, formats as a comma-separated aggregate (e.g. "150 USDC, 50 XLM").
  * Returns "0" if the list is empty or has no positive totals.
  */
-export function formatStreamsTotal(streams: StreamView[]): string {
-  const totals = computeStreamTotals(streams);
+export function formatStreamsTotal(
+  streams: StreamView[],
+  field: TotalField = "totalAmount",
+): string {
+  const totals = computeStreamTotals(streams, field);
   if (totals.length === 0) {
     return "0";
   }

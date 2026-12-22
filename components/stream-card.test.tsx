@@ -49,6 +49,15 @@ describe("StreamCard", () => {
     expect(container.textContent?.toLowerCase()).toContain("cancelled");
   });
 
+  it("marks a self stream with the self badge", () => {
+    const self = { ...baseStream, recipient: baseStream.sender };
+    const { container } = render(<StreamCard stream={self} />);
+    expect(container.querySelector('[data-testid="self-stream-badge"]')).not.toBeNull();
+
+    const other = render(<StreamCard stream={baseStream} />);
+    expect(other.container.querySelector('[data-testid="self-stream-badge"]')).toBeNull();
+  });
+
   describe("cliff", () => {
     const NOW = 1_700_000_000;
     const withCliff = (cliffTime: number): StreamView => ({

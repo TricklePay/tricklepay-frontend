@@ -48,6 +48,9 @@ export interface StreamView {
   
   /** Cliff time (earliest withdrawal time), Unix seconds as a string */
   cliffTime: string;
+
+  /** Ledger time the stream was created, Unix seconds as a string. Null or absent on older rows. */
+  chainCreatedAt?: string | null;
   
   /** Whether the stream has been cancelled */
   cancelled: boolean;
@@ -94,9 +97,9 @@ export interface StreamEvent {
   ledger: number;
   /** Transaction hash that emitted the event */
   txHash: string;
-  /** Sender address for created/cancelled events, if present */
+  /** Sender address for created/cancelled/topped_up events, if present */
   sender?: string | null;
-  /** Recipient address for created/withdrawn/cancelled events, if present */
+  /** Recipient address for created/withdrawn/cancelled events, or the new recipient for recipient_transferred */
   recipient?: string | null;
   /** Destination address for withdrawn events when sent elsewhere, if present */
   destination?: string | null;
@@ -106,11 +109,11 @@ export interface StreamEvent {
   newRecipient?: string | null;
   /** Token contract address for created events, if present */
   token?: string | null;
-  /** Total amount for created events, in base units as a decimal string */
+  /** Total amount for created events, or the new total for topped_up, in base units as a decimal string */
   totalAmount?: string | null;
   /** Updated total amount for topped_up events, in base units as a decimal string */
   newTotalAmount?: string | null;
-  /** Withdrawn amount for withdrawal events, in base units as a decimal string */
+  /** Withdrawn amount for withdrawal events, or the added amount for topped_up, in base units as a decimal string */
   amount?: string | null;
   /** Recipient payout for cancellation events, in base units as a decimal string */
   recipientAmount?: string | null;
@@ -118,7 +121,7 @@ export interface StreamEvent {
   senderRefund?: string | null;
   /** Stream start time in Unix seconds for created events, as a decimal string */
   startTime?: string | null;
-  /** Stream end time in Unix seconds for created events, as a decimal string */
+  /** Stream end time in Unix seconds for created events, or the new end time for topped_up, as a decimal string */
   endTime?: string | null;
   /** Vesting cliff time in Unix seconds for created events, as a decimal string */
   cliffTime?: string | null;
