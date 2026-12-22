@@ -12,6 +12,8 @@ const EVENT_LABELS: Record<StreamEventKind, string> = {
   created: "Created",
   withdrawn: "Withdrawn",
   cancelled: "Cancelled",
+  topped_up: "Topped up",
+  recipient_transferred: "Recipient transferred",
 };
 
 function formatEventAmounts(event: StreamEvent, streamToken: string): string | null {
@@ -29,6 +31,17 @@ function formatEventAmounts(event: StreamEvent, streamToken: string): string | n
       return formatTokenAmount(event.amount, token);
     }
     return null;
+  }
+
+  if (event.kind === "topped_up") {
+    if (event.amount != null) {
+      return `${formatTokenAmount(event.amount, token)} added`;
+    }
+    return null;
+  }
+
+  if (event.kind === "recipient_transferred") {
+    return event.recipient != null ? `to ${truncateAddress(event.recipient)}` : null;
   }
 
   const parts: string[] = [];
@@ -65,7 +78,7 @@ const KIND_OPTIONS: Array<{ value: StreamEventKind | "all"; label: string }> = [
 
 /**
  * Renders the chronological event history of a stream (created, withdrawn,
- * cancelled) with formatted amounts, timestamp/ledger, and an explorer link
+ * cancelled, topped up, recipient transferred) with formatted amounts, timestamp/ledger, and an explorer link
  * to each transaction.
  */
 export function StreamEventHistory({

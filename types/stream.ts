@@ -76,7 +76,12 @@ export interface StreamListResponse {
   offset?: number;
 }
 
-export type StreamEventKind = "created" | "withdrawn" | "cancelled";
+export type StreamEventKind =
+  | "created"
+  | "withdrawn"
+  | "cancelled"
+  | "topped_up"
+  | "recipient_transferred";
 
 export interface StreamEvent {
   /** RPC event id in TOID-index form, used as the ordering key */
@@ -89,15 +94,15 @@ export interface StreamEvent {
   ledger: number;
   /** Transaction hash that emitted the event */
   txHash: string;
-  /** Sender address for created/cancelled events, if present */
+  /** Sender address for created/cancelled/topped_up events, if present */
   sender?: string | null;
-  /** Recipient address for created/withdrawn/cancelled events, if present */
+  /** Recipient address for created/withdrawn/cancelled events, or the new recipient for recipient_transferred */
   recipient?: string | null;
   /** Token contract address for created events, if present */
   token?: string | null;
-  /** Total amount for created events, in base units as a decimal string */
+  /** Total amount for created events, or the new total for topped_up, in base units as a decimal string */
   totalAmount?: string | null;
-  /** Withdrawn amount for withdrawal events, in base units as a decimal string */
+  /** Withdrawn amount for withdrawal events, or the added amount for topped_up, in base units as a decimal string */
   amount?: string | null;
   /** Recipient payout for cancellation events, in base units as a decimal string */
   recipientAmount?: string | null;
@@ -105,7 +110,7 @@ export interface StreamEvent {
   senderRefund?: string | null;
   /** Stream start time in Unix seconds for created events, as a decimal string */
   startTime?: string | null;
-  /** Stream end time in Unix seconds for created events, as a decimal string */
+  /** Stream end time in Unix seconds for created events, or the new end time for topped_up, as a decimal string */
   endTime?: string | null;
   /** Vesting cliff time in Unix seconds for created events, as a decimal string */
   cliffTime?: string | null;

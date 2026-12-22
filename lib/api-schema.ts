@@ -32,6 +32,8 @@ const STREAM_EVENT_KINDS: readonly StreamEventKind[] = [
   "created",
   "withdrawn",
   "cancelled",
+  "topped_up",
+  "recipient_transferred",
 ];
 
 /**

@@ -73,11 +73,13 @@ exception. Any other non-2xx status still throws.
 
 Response body: a JSON array of `StreamEvent` objects (`types/stream.ts`) for
 one stream, in ascending chain order. Each event carries `eventId` (the
-ordering key), `kind` (`created`, `withdrawn` or `cancelled`), `streamId`,
+ordering key), `kind` (`created`, `withdrawn`, `cancelled`, `topped_up` or
+`recipient_transferred`), `streamId`,
 `ledger` and `txHash`, plus optional amount and time fields that depend on the
 kind (for example `totalAmount` on `created`, `amount` on `withdrawn`,
-`recipientAmount` and `senderRefund` on `cancelled`). Amounts and times are
-decimal strings.
+`recipientAmount` and `senderRefund` on `cancelled`; `amount` added, the new
+`totalAmount` and `endTime` on `topped_up`; the new `recipient` on
+`recipient_transferred`). Amounts and times are decimal strings.
 
 `getStreamEvents` (`lib/api.ts`) validates the body with `parseStreamEvents`.
 Events with unrecognized string `kind` values are omitted; supported events
