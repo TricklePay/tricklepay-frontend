@@ -95,13 +95,20 @@ function streamRow(stream: StreamView): string[] {
  * last row.
  */
 export function streamsToCsv(streams: StreamView[], labels?: AddressLabels): string {
-  // With labels, two extra columns go on the end; without, the file is unchanged.
-  const rows = labels
-    ? [
-        [...CSV_COLUMNS, "Sender Label", "Recipient Label"],
-        ...streams.map((s) => [...streamRow(s), labels[s.sender] ?? "", labels[s.recipient] ?? ""]),
-      ]
-    : [[...CSV_COLUMNS], ...streams.map(streamRow)];
+  const rows = [
+    [
+      ...CSV_COLUMNS,
+      ...(labels ? ["Sender Label", "Recipient Label"] : []),
+      "Reference",
+      "Created At (UTC)",
+    ],
+    ...streams.map((s) => [
+      ...streamRow(s),
+      ...(labels ? [labels[s.sender] ?? "", labels[s.recipient] ?? ""] : []),
+      s.reference ?? "",
+      s.chainCreatedAt != null ? csvTime(s.chainCreatedAt) : "",
+    ]),
+  ];
   return rows.map((row) => row.map(escapeCsvField).join(",")).join("\r\n") + "\r\n";
 }
 
