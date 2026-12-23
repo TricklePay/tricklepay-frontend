@@ -64,7 +64,8 @@ describe("streamsToCsv", () => {
 
     expect(lines[0]).toBe(
       "Stream ID,Status,Sender,Recipient,Token,Total Amount,Vested,Withdrawn," +
-        "Withdrawable,Locked,Start Time (UTC),End Time (UTC),Cliff Time (UTC),Decimals,Token Symbol",
+        "Withdrawable,Locked,Start Time (UTC),End Time (UTC),Cliff Time (UTC),Decimals,Token Symbol," +
+        "Reference,Created At (UTC)",
     );
     expect(lines[1].split(",")[0]).toBe("1");
     // Trailing CRLF after the last row, and nothing after it.
@@ -115,15 +116,30 @@ describe("streamsToCsv", () => {
         formatUtcFromUnixSeconds(BASE_STREAM.cliffTime),
         "7",
         "",
+        "",
+        "",
       ].join(","),
     );
+  });
+
+  it("adds escaped reference and UTC creation time columns, leaving missing values empty", () => {
+    const stream = {
+      ...BASE_STREAM,
+      reference: 'invoice, "urgent"',
+      chainCreatedAt: "1700000000",
+    };
+    const [header, row] = streamsToCsv([stream]).split("\r\n");
+
+    expect(header).toMatch(/,Reference,Created At \(UTC\)$/);
+    expect(row).toMatch(/,"invoice, ""urgent""",2023-11-14 22:13 UTC$/);
+    expect(streamsToCsv([BASE_STREAM]).split("\r\n")[1]).toMatch(/,,,$/);
   });
 
   it("writes the decimals used for each stream's token", () => {
     for (const decimals of [0, 6, 7]) {
       setCachedTokenDecimals(BASE_STREAM.token, decimals);
       const row = streamsToCsv([BASE_STREAM]).split("\r\n")[1].split(",");
-      expect(row.at(-2)).toBe(String(decimals));
+      expect(row[13]).toBe(String(decimals));
       expect(row[5]).toBe(formatAmount(BASE_STREAM.totalAmount, decimals));
     }
     clearTokenDecimalsCache();
@@ -131,10 +147,10 @@ describe("streamsToCsv", () => {
 
   it("writes the token symbol last when it is known and leaves it empty otherwise", () => {
     setCachedTokenMetadata(BASE_STREAM.token, { name: "USD Coin", symbol: "USDC" });
-    expect(streamsToCsv([BASE_STREAM]).split("\r\n")[1].split(",").at(-1)).toBe("USDC");
+    expect(streamsToCsv([BASE_STREAM]).split("\r\n")[1].split(",")[14]).toBe("USDC");
 
     clearTokenMetadataCache();
-    expect(streamsToCsv([BASE_STREAM]).split("\r\n")[1].split(",").at(-1)).toBe("");
+    expect(streamsToCsv([BASE_STREAM]).split("\r\n")[1].split(",")[14]).toBe("");
   });
 
   it("escapes a field that contains a double quote", () => {
@@ -148,7 +164,8 @@ describe("streamsToCsv", () => {
     const csv = streamsToCsv([]);
     expect(csv.split("\r\n")).toEqual([
       "Stream ID,Status,Sender,Recipient,Token,Total Amount,Vested,Withdrawn," +
-        "Withdrawable,Locked,Start Time (UTC),End Time (UTC),Cliff Time (UTC),Decimals,Token Symbol",
+        "Withdrawable,Locked,Start Time (UTC),End Time (UTC),Cliff Time (UTC),Decimals,Token Symbol," +
+        "Reference,Created At (UTC)",
       "",
     ]);
   });
