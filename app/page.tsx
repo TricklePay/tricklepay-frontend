@@ -29,7 +29,7 @@ import { formatTokenDisplay, timeAgo } from "@/lib/format";
 import { DEFAULT_PAGE_SIZE, isPageSize, PAGE_SIZE_OPTIONS, readPageSize, writePageSize, type PageSize } from "@/lib/page-size";
 import { takePendingNotice } from "@/lib/pending-notice";
 import { filterStreamsByAddress } from "@/lib/stream-search";
-import { isStreamSortOption, sortStreams, STREAM_SORT_OPTIONS, type StreamSortOption } from "@/lib/stream-sort";
+import { filterEndingSoon, isStreamSortOption, sortStreams, STREAM_SORT_OPTIONS, type StreamSortOption } from "@/lib/stream-sort";
 import { formatStreamsTotal } from "@/lib/stream-total";
 import { getCachedTokenDecimals } from "@/lib/token-decimals";
 import type { PendingNotice } from "@/types/notice";
@@ -62,6 +62,8 @@ function StreamSection({
   token,
   addressQuery,
   sort,
+  onSort,
+  endingSoon,
   emptyMessage,
   showCreateLink = false,
   showWithdrawable = false,
@@ -73,6 +75,8 @@ function StreamSection({
   token: string;
   addressQuery: string;
   sort: StreamSortOption;
+  onSort: (sort: StreamSortOption) => void;
+  endingSoon: boolean;
   emptyMessage: string;
   showCreateLink?: boolean;
   /** Also show the sum of `withdrawable` per token (the recipient's view). */
@@ -84,7 +88,8 @@ function StreamSection({
     ? page.streams
     : page.streams.filter((stream) => stream.status === filter);
   const byToken = token === "all" ? matching : matching.filter((stream) => stream.token === token);
-  const visible = sortStreams(filterStreamsByAddress(byToken, addressQuery), sort);
+  const soon = endingSoon ? filterEndingSoon(byToken, Date.now() / 1000, 7) : byToken;
+  const visible = sortStreams(filterStreamsByAddress(soon, addressQuery), sort);
   const remaining = Math.max(0, page.total - page.streams.length);
   const loadMoreLabel = remaining === 0
     ? "Load more"
@@ -255,6 +260,10 @@ function StreamSection({
           emptyMessage={emptyText}
           showCreateLink={showCreate}
           caption={`${title} streams`}
+          sort={sort}
+          onSort={setSort}
+          endingSoon={endingSoon}
+          onSort={onSort}
         />
       )}
 
@@ -315,6 +324,17 @@ function Dashboard() {
 
   // The token filter lives in the URL next to the status filter. "all" when absent.
   const tokenFilter = searchParams.get("token") ?? "all";
+  const endingSoon = searchParams.get("ending") === "soon";
+
+  const setEndingSoon = useCallback(
+    (value: boolean) => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (value) params.set("ending", "soon");
+      else params.delete("ending");
+      router.replace(`?${params.toString()}`, { scroll: false });
+    },
+    [router, searchParams],
+  );
 
   const setTokenFilter = useCallback(
     (value: string) => {
@@ -355,8 +375,20 @@ function Dashboard() {
     writePageSize(size);
   }, []);
 
-  const incoming = useStreamPage("recipient", wallet.address, pageSize);
-  const outgoing = useStreamPage("sender", wallet.address, pageSize);
+  const incoming = useStreamPage(
+    "recipient",
+    wallet.address,
+    pageSize,
+    filter === "all" ? undefined : filter,
+    tokenFilter === "all" ? undefined : tokenFilter,
+  );
+  const outgoing = useStreamPage(
+    "sender",
+    wallet.address,
+    pageSize,
+    filter === "all" ? undefined : filter,
+    tokenFilter === "all" ? undefined : tokenFilter,
+  );
   const accountSummary = useAccountSummary(wallet.address);
 
   // Tokens present in the loaded streams; resolved symbols fall back to a
@@ -509,6 +541,17 @@ function Dashboard() {
             Clear
           </button>
         )}
+        <button
+          onClick={() => setEndingSoon(!endingSoon)}
+          aria-pressed={endingSoon}
+          className={`${BUTTON_BASE} ${FOCUS_RING} gap-1.5 rounded-full border px-3.5 py-2 text-xs focus-visible:ring-offset-2 ${
+            endingSoon
+              ? "border-neutral-400 bg-neutral-800 text-neutral-100"
+              : "border-neutral-800 text-neutral-400 hover:border-neutral-600"
+          }`}
+        >
+          Ending in 7 days
+        </button>
       </div>
 
       {(loadedTokens.length > 1 || tokenFilter !== "all") && (
@@ -609,6 +652,8 @@ function Dashboard() {
         token={tokenFilter}
         addressQuery={addressQuery}
         sort={sort}
+        onSort={setSort}
+        endingSoon={endingSoon}
         emptyMessage="No incoming streams."
         showWithdrawable
         className="mb-10"

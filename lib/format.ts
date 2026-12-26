@@ -77,6 +77,22 @@ export function formatAmount(raw: string, decimals: number = 7): string {
   return `${whole}.${fracStr}`;
 }
 
+export function formatAmountLocale(
+  raw: string,
+  decimals: number = 7,
+  locales?: Intl.LocalesArgument,
+): string {
+  const canonical = formatAmount(raw, decimals);
+  const [whole, fraction] = canonical.split(".");
+  const wholeNumber = BigInt(whole);
+  const wholeFormatted = new Intl.NumberFormat(locales, { useGrouping: true }).format(wholeNumber);
+  if (!fraction) return wholeFormatted;
+  const decimalMark =
+    new Intl.NumberFormat(locales, { useGrouping: false }).formatToParts(1.1)
+      .find((part) => part.type === "decimal")?.value ?? ".";
+  return `${wholeFormatted}${decimalMark}${fraction}`;
+}
+
 /**
  * Formats an amount with its token symbol when the contract is known. Unknown
  * contracts keep the compact numeric display so cards and table cells remain
@@ -84,7 +100,11 @@ export function formatAmount(raw: string, decimals: number = 7): string {
  */
 export function formatTokenAmount(raw: string, tokenAddress: string, decimals?: number): string {
   const resolvedDecimals = decimals ?? getCachedTokenDecimals(tokenAddress) ?? 7;
-  const amount = formatAmount(raw, resolvedDecimals);
+  const amount = formatAmountLocale(
+    raw,
+    resolvedDecimals,
+    typeof navigator !== "undefined" ? navigator.language : "en-US",
+  );
   const metadata = resolveTokenMetadata(tokenAddress);
   return metadata ? `${amount} ${metadata.symbol}` : amount;
 }

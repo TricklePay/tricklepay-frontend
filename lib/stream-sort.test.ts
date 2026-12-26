@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isStreamSortOption, sortStreams, STREAM_SORT_OPTIONS } from "@/lib/stream-sort";
+import { filterEndingSoon, isStreamSortOption, sortStreams, STREAM_SORT_OPTIONS } from "@/lib/stream-sort";
 import type { StreamView } from "@/types/stream";
 
 function stream(overrides: Partial<StreamView> = {}): StreamView {
@@ -23,6 +23,20 @@ function stream(overrides: Partial<StreamView> = {}): StreamView {
     ...overrides,
   };
 }
+
+describe("filterEndingSoon", () => {
+  it("includes exact 7-day boundaries and excludes past, late, and terminal streams", () => {
+    const now = 1_700_000_000;
+    const streams = [
+      stream({ id: "now", endTime: String(now) }),
+      stream({ id: "boundary", endTime: String(now + 7 * 24 * 60 * 60) }),
+      stream({ id: "past", endTime: String(now - 1) }),
+      stream({ id: "late", endTime: String(now + 7 * 24 * 60 * 60 + 1) }),
+      stream({ id: "completed", endTime: String(now + 100), status: "completed" }),
+    ];
+    expect(filterEndingSoon(streams, now).map((s) => s.id)).toEqual(["now", "boundary"]);
+  });
+});
 
 describe("isStreamSortOption", () => {
   it("accepts every option the control offers", () => {

@@ -64,6 +64,8 @@ export interface ListStreamsParams {
   offset?: number;
   cursor?: string;
   includeTotal?: boolean;
+  status?: "pending" | "streaming" | "completed" | "cancelled";
+  token?: string;
   /** Restricts the list to these stream ids. */
   ids?: string[];
   /** Filter streams by external reference / invoice number. */
@@ -367,6 +369,8 @@ export async function listStreams(
   if (params.cursor !== undefined) url.searchParams.set("cursor", params.cursor);
   if (params.ids && params.ids.length > 0) url.searchParams.set("ids", params.ids.join(","));
   if (params.reference) url.searchParams.set("reference", params.reference);
+  if (params.status) url.searchParams.set("status", params.status);
+  if (params.token) url.searchParams.set("token", params.token);
   if (params.includeTotal !== undefined) {
     url.searchParams.set("includeTotal", String(params.includeTotal));
   }

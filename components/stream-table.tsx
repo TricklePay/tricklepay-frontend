@@ -10,16 +10,21 @@ import { formatTokenAmount } from "@/lib/format";
 import { formatRemaining } from "@/lib/schedule";
 import { markNavigatingToStream } from "@/lib/scroll";
 import type { StreamView } from "@/types/stream";
+import type { StreamSortOption } from "@/lib/stream-sort";
 
 export function StreamTable({
   streams,
   emptyMessage = "No streams yet.",
   caption = "Streams",
+  sort = "default",
+  onSort,
 }: {
   streams: StreamView[];
   emptyMessage?: string;
   /** Accessible name of the table, read by screen readers (for example "Incoming streams"). */
   caption?: string;
+  sort?: StreamSortOption;
+  onSort?: (sort: StreamSortOption) => void;
 }): JSX.Element {
   useTokenDecimals(streams.map((stream) => stream.token));
   useTokensMetadata(streams.map((s) => s.token));
@@ -39,8 +44,11 @@ export function StreamTable({
             <th
               scope="col"
               className="px-4 py-3 font-medium text-neutral-400"
+              aria-sort={sort === "progress-most-complete" ? "descending" : sort === "progress-least-complete" ? "ascending" : "none"}
             >
-              Status
+              <button type="button" onClick={() => onSort?.(
+                sort === "progress-most-complete" ? "progress-least-complete" : "progress-most-complete",
+              )} className="hover:text-neutral-200">Status</button>
             </th>
             <th
               scope="col"
@@ -57,20 +65,29 @@ export function StreamTable({
             <th
               scope="col"
               className="px-4 py-3 text-right font-medium text-neutral-400"
+              aria-sort={sort === "amount-largest" ? "descending" : sort === "amount-smallest" ? "ascending" : "none"}
             >
-              Withdrawable
+              <button type="button" onClick={() => onSort?.(
+                sort === "amount-largest" ? "amount-smallest" : "amount-largest",
+              )} className="hover:text-neutral-200">Withdrawable</button>
             </th>
             <th
               scope="col"
               className="px-4 py-3 text-right font-medium text-neutral-400"
+              aria-sort={sort === "amount-largest" ? "descending" : sort === "amount-smallest" ? "ascending" : "none"}
             >
-              Total
+              <button type="button" onClick={() => onSort?.(
+                sort === "amount-largest" ? "amount-smallest" : "amount-largest",
+              )} className="hover:text-neutral-200">Total</button>
             </th>
             <th
               scope="col"
               className="px-4 py-3 font-medium text-neutral-400"
+              aria-sort={sort === "end-soonest" ? "ascending" : sort === "end-latest" ? "descending" : "none"}
             >
-              Remaining
+              <button type="button" onClick={() => onSort?.(
+                sort === "end-soonest" ? "end-latest" : "end-soonest",
+              )} className="hover:text-neutral-200">Remaining</button>
             </th>
           </tr>
         </thead>
