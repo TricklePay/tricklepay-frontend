@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   formatAmount,
+  formatAmountLocale,
   formatDuration,
   formatMaxWithdrawHint,
   formatTime,
@@ -18,6 +19,10 @@ import { nativeAssetContractId } from "@/lib/native-asset";
 import { clearTokenMetadataCache, setCachedTokenMetadata } from "@/lib/token-metadata";
 
 describe("formatAmount", () => {
+  it("formats display amounts with locale grouping and decimal marks", () => {
+    expect(formatAmountLocale("1000000000", 7, "en-US")).toBe("100");
+    expect(formatAmountLocale("123456789012345", 7, "de-DE")).toBe("12.345.678,9012345");
+  });
   it("formats whole amounts without a decimal point", () => {
     expect(formatAmount("0")).toBe("0");
     expect(formatAmount("10000000")).toBe("1");

@@ -4,6 +4,7 @@ import type { JSX } from "react";
 import { StreamCard } from "@/components/stream-card";
 import { StreamTable } from "@/components/stream-table";
 import type { StreamView } from "@/types/stream";
+import type { StreamSortOption } from "@/lib/stream-sort";
 
 // Switch to the table layout once a section has this many streams.
 // Fewer items are easier to scan as cards; a table is better for large lists.
@@ -16,6 +17,8 @@ interface Props {
   showCreateLink?: boolean;
   /** Accessible name of the table layout, for example "Incoming streams". */
   caption?: string;
+  sort?: StreamSortOption;
+  onSort?: (sort: StreamSortOption) => void;
 }
 
 export function StreamList({
@@ -23,6 +26,8 @@ export function StreamList({
   emptyMessage = "No streams yet.",
   showCreateLink = false,
   caption,
+  sort,
+  onSort,
 }: Props): JSX.Element {
   if (streams.length === 0) {
     return (
@@ -51,7 +56,7 @@ export function StreamList({
   }
 
   if (streams.length >= TABLE_THRESHOLD) {
-    return <StreamTable streams={streams} caption={caption} />;
+    return <StreamTable streams={streams} caption={caption} sort={sort} onSort={onSort} />;
   }
 
   return (

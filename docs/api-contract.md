@@ -34,7 +34,8 @@ Query parameters are optional on the backend. The table distinguishes what
 | `cursor` | string | Opaque pagination cursor; the dashboard sends the previous response's `nextCursor` when loading more. Omitted for the first page and refreshes. |
 | `includeTotal` | boolean | Requests the matching row count when `true`; the backend omits `total` by default. The dashboard sends `includeTotal=true` on each page request. |
 | `cancelled` | boolean | Backend filter for cancellation state. The current `ListStreamsParams` does not expose or serialize it. |
-| `status` | `pending`, `streaming`, `completed`, or `cancelled` | **Unsupported by the backend.** The current client nevertheless sends this parameter for a selected status; `"all"` and `undefined` omit it. Do not rely on it for backend filtering; this is a client/backend mismatch. |
+| `status` | `pending`, `streaming`, `completed`, or `cancelled` | Server filter; `"all"` and `undefined` omit it. The dashboard resets cursors and re-fetches when it changes. |
+| `token` | Stellar token contract address | Server filter; `"all"` and `undefined` omit it. |
 
 The frontend only ever sets one of `sender`/`recipient` per request (a
 dashboard's "incoming" and "outgoing" sections are two separate calls — see

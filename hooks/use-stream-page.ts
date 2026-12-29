@@ -98,6 +98,8 @@ function pageQuery(
   address: string,
   pageSize: number,
   cursor?: string,
+  status?: "pending" | "streaming" | "completed" | "cancelled",
+  token?: string,
 ): ListStreamsParams {
   const party: ListStreamsParams =
     role === "sender" ? { sender: address } : { recipient: address };
@@ -106,6 +108,8 @@ function pageQuery(
     limit: pageSize,
     ...(cursor !== undefined ? { cursor } : {}),
     includeTotal: true,
+    ...(status !== undefined ? { status } : {}),
+    ...(token !== undefined ? { token } : {}),
   };
 }
 
@@ -146,6 +150,8 @@ export function useStreamPage(
   role: StreamRole,
   address: string | null,
   pageSize: number = PAGE_SIZE,
+  status?: "pending" | "streaming" | "completed" | "cancelled",
+  token?: string,
 ): StreamPage {
   const [streams, setStreams] = useState<StreamView[]>([]);
   const [total, setTotal] = useState(0);
@@ -279,7 +285,7 @@ export function useStreamPage(
       for (let attempt = 1; attempt <= FIRST_PAGE_MAX_ATTEMPTS; attempt += 1) {
         const controller = startRequest();
         try {
-          const page = await listStreams(pageQuery(role, address, pageSize), {
+          const page = await listStreams(pageQuery(role, address, pageSize, undefined, status, token), {
             signal: controller.signal,
           });
           endRequest(controller);
@@ -335,6 +341,8 @@ export function useStreamPage(
     role,
     address,
     pageSize,
+    status,
+    token,
     abortInFlight,
     clearRefreshTimer,
     startRequest,
@@ -382,7 +390,7 @@ export function useStreamPage(
     // reset to the default page size.
     const refreshLimit = Math.min(MAX_PAGE_SIZE, Math.max(pageSize, streamsRef.current.length));
     const controller = startRequest();
-    listStreams(pageQuery(role, address, refreshLimit), { signal: controller.signal })
+    listStreams(pageQuery(role, address, refreshLimit, undefined, status, token), { signal: controller.signal })
       .then((page) => {
         if (generation.current !== gen) return;
         retryAfterUntilRef.current = 0;
@@ -435,6 +443,8 @@ export function useStreamPage(
     role,
     address,
     pageSize,
+    status,
+    token,
     clearRefreshTimer,
     startRequest,
     endRequest,
@@ -483,7 +493,7 @@ export function useStreamPage(
     setError(null);
     setRetryAfter(null);
 
-    listStreams(pageQuery(role, address, pageSize, nextCursor), {
+    listStreams(pageQuery(role, address, pageSize, nextCursor, status, token), {
       signal: controller.signal,
     })
       .then((page) => {
@@ -535,6 +545,8 @@ export function useStreamPage(
     loading,
     loadingMore,
     pageSize,
+    status,
+    token,
     startRequest,
     endRequest,
     recordRetryAfter,
