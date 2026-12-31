@@ -3,6 +3,7 @@ import type { JSX } from "react";
 import { AddressBookControls } from "@/components/address-book-controls";
 import { ClearBrowserData } from "@/components/clear-browser-data";
 import { CopyButton } from "@/components/copy-button";
+import { formatAppVersion, readAppVersion } from "@/lib/app-version";
 import { config } from "@/lib/config";
 import { contractExplorerUrl } from "@/lib/explorer";
 
@@ -11,7 +12,9 @@ import { contractExplorerUrl } from "@/lib/explorer";
  * the project's published documentation before locking funds.
  *
  * Includes a copy action and a Stellar Expert link so both technical and
- * casual users can confirm they are interacting with the right contract.
+ * casual users can confirm they are interacting with the right contract, and
+ * the app version (with the short commit when the build knew it) so bug
+ * reports can say which build was running.
  *
  * This is a server component: it reads `config` at build time, has no state,
  * and needs no "use client" directive.
@@ -19,6 +22,7 @@ import { contractExplorerUrl } from "@/lib/explorer";
 export function Footer(): JSX.Element {
   const contractId = config.contractId;
   const explorerUrl = contractExplorerUrl(contractId, config.network);
+  const appVersion = formatAppVersion(readAppVersion());
 
   return (
     <footer className="border-t border-neutral-800 py-6">
@@ -42,6 +46,9 @@ export function Footer(): JSX.Element {
       <div className="mx-auto flex max-w-4xl justify-center px-6 pt-3 text-xs text-neutral-500">
         <ClearBrowserData />
       </div>
+      <p className="mx-auto max-w-4xl px-6 pt-3 text-center text-xs text-neutral-500">
+        TricklePay <span data-testid="app-version">{appVersion}</span>
+      </p>
     </footer>
   );
 }
