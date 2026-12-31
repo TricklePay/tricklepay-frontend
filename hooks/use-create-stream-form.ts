@@ -46,6 +46,7 @@ import {
   isDurationUnit,
 } from "@/lib/duration";
 import { formatDuration } from "@/lib/format";
+import { readLastPreset, writeLastPreset } from "@/lib/last-preset";
 import {
   clearLastToken,
   readLastToken,
@@ -120,6 +121,16 @@ export interface CreateStreamForm {
   backToEdit: () => void;
 }
 
+// Fields that make up the schedule. Editing any of them by hand means the
+// schedule no longer matches the preset it may have started from.
+const SCHEDULE_FIELDS: ReadonlySet<CreateFormField> = new Set([
+  "start",
+  "end",
+  "cliff",
+  "durationAmount",
+  "durationUnit",
+]);
+
 // Fields in on-screen order. Cliff is the only optional field.
 const FIELD_ORDER: FocusableCreateFormField[] = [
   "recipient",
@@ -145,11 +156,34 @@ export function useCreateStreamForm(): CreateStreamForm {
 
     if (draft) return draft;
 
-    return {
+    const fresh: FormDraft = {
       ...EMPTY_FORM_DRAFT,
       token: readLastToken() ?? "",
     };
+
+    // A new form starts on the schedule preset of the last stream, if any.
+    // A stored draft above always wins over it.
+    const lastPreset = readLastPreset();
+    const applied = lastPreset ? applySchedulePreset(lastPreset, "") : null;
+
+    if (!lastPreset || !applied) return fresh;
+
+    return {
+      ...fresh,
+      start: applied.start,
+      end: applied.end,
+      cliff: applied.cliff ?? "",
+      durationAmount: lastPreset.duration.amount,
+      durationUnit: lastPreset.duration.unit,
+    };
   });
+
+  // The preset behind the current schedule, remembered for the next form once
+  // the user reaches review. Cleared as soon as the schedule is edited by hand,
+  // so a customised schedule is never saved under a preset's name.
+  const appliedPresetId = useRef<string | null>(
+    readFormDraft() ? null : (readLastPreset()?.id ?? null),
+  );
 
   const [restoredFromDraft] = useState(
     () => readFormDraft() !== null,
@@ -313,6 +347,10 @@ export function useCreateStreamForm(): CreateStreamForm {
 
   // Updates one field and revalidates dependent fields.
   function setField(field: CreateFormField, value: string) {
+    if (SCHEDULE_FIELDS.has(field)) {
+      appliedPresetId.current = null;
+    }
+
     setValues((prev) => ({ ...prev, [field]: value }));
 
     switch (field) {
@@ -445,6 +483,8 @@ export function useCreateStreamForm(): CreateStreamForm {
     if (!applied) return;
 
     const cliffValue = applied.cliff ?? "";
+
+    appliedPresetId.current = preset.id;
 
     setValues((prev) => ({
       ...prev,
@@ -660,6 +700,11 @@ export function useCreateStreamForm(): CreateStreamForm {
     // Remember the validated token for the next stream.
     writeLastToken(token);
     setRememberedToken(token);
+
+    // Remember the preset too, if the schedule still is one.
+    if (appliedPresetId.current) {
+      writeLastPreset(appliedPresetId.current);
+    }
 
     // These background checks never block the review screen.
     void estimateFee(params);
