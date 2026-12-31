@@ -129,6 +129,29 @@ Labels are stored only in the browser and are not sent to the backend.
 
 Both are kept only in the browser and are not sent to the backend.
 
+### 8. Last schedule preset
+
+- **Key:** `tricklepay-last-preset`
+- **Value:** The id of one of the schedule presets in `lib/schedule-presets.ts`,
+  stored as a plain string (for example `one-year-three-month-cliff`)
+- **Set by:** `lib/last-preset.ts`, `writeLastPreset()`, called from
+  `hooks/use-create-stream-form.ts` when the user reaches the review step with a
+  schedule that came from a preset and was not edited by hand afterwards
+- **Read by:** `lib/last-preset.ts`, `readLastPreset()`, called from
+  `hooks/use-create-stream-form.ts` on mount to fill the start, end, cliff and
+  duration of a new form, starting now
+- **Cleared by:**
+  - The **Clear data stored in this browser** button in the footer
+  - Calling `lib/last-preset.ts`, `clearLastPreset()` from the devtools console
+    or any script on the same origin
+  - Clearing browser data
+- **Fallback:** If absent, unreadable, or not the id of a current preset, the
+  schedule fields start empty
+
+Like the remembered token, it only fills a **new**, empty form: a restored draft
+always wins, and the preset is never applied over it. Unknown ids are never
+stored, and an id that no longer matches a preset is ignored.
+
 ## Example stored values
 
 Open the browser devtools console and run:
@@ -144,6 +167,9 @@ localStorage.getItem("tricklepay-create-form-draft");
 
 localStorage.getItem("tricklepay-last-token");
 // → "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM" or null
+
+localStorage.getItem("tricklepay-last-preset");
+// → "one-year-three-month-cliff" or null
 
 localStorage.getItem("tricklepay-page-size");
 // → "10", "25", "50", "100" or null
@@ -173,6 +199,7 @@ Open the browser devtools console on the TricklePay page and run:
 localStorage.removeItem("trickle-theme");
 localStorage.removeItem("tricklepay-create-form-draft");
 localStorage.removeItem("tricklepay-last-token");
+localStorage.removeItem("tricklepay-last-preset");
 localStorage.removeItem("tricklepay-address-labels");
 localStorage.removeItem("tricklepay-page-size");
 // Withdrawal notification flags: one key per stream.
@@ -236,6 +263,9 @@ to the root URL (`/`) without a `?filter=` parameter.
   is kept under `tricklepay-last-token` to prefill the next form. It is a public
   contract id, readable by any script on the same origin but not sent to the
   backend or logged.
+- **The remembered schedule preset is stored locally.** Only the preset's id
+  (such as `one-year-three-month-cliff`) is kept under `tricklepay-last-preset`,
+  with no dates, amounts or addresses.
 - **The page size and notification opt-ins are stored locally.** The page size
   is a number, and each opt-in key holds a stream id and `1`. Both stay in
   `localStorage` and are never sent to the backend or logged.
@@ -254,6 +284,9 @@ to the root URL (`/`) without a `?filter=` parameter.
 | Remembered token read/write/clear | `lib/last-token.ts` | `readLastToken()`, `writeLastToken()`, `clearLastToken()` |
 | Remembered token prefill/save | `hooks/use-create-stream-form.ts` | `useState` initialiser, `handleSubmit` |
 | Remembered token clear control | `components/create-stream-fields.tsx` | "Clear saved token" button |
+| Remembered preset key | `lib/last-preset.ts` | `LAST_PRESET_STORAGE_KEY` |
+| Remembered preset read/write/clear | `lib/last-preset.ts` | `readLastPreset()`, `writeLastPreset()`, `clearLastPreset()` |
+| Remembered preset apply/save | `hooks/use-create-stream-form.ts` | `useState` initialiser, `applyPreset`, `handleSubmit` |
 | Address labels | `lib/address-labels.ts` | `ADDRESS_LABELS_STORAGE_KEY`, `setAddressLabel()` |
 | Page size | `lib/page-size.ts` | `PAGE_SIZE_STORAGE_KEY`, `readPageSize()`, `writePageSize()` |
 | Withdrawal notification opt-in | `lib/withdrawal-notify.ts` | `notifyStorageKey()`, `readNotifyOptIn()`, `writeNotifyOptIn()` |
@@ -262,7 +295,7 @@ to the root URL (`/`) without a `?filter=` parameter.
 ## Summary
 
 The TricklePay frontend stores a theme choice, a create-stream form draft, the
-last token used, address labels, the streams per page choice and per stream
+last token used, the last schedule preset, address labels, the streams per page choice and per stream
 notification opt-ins in `localStorage`, and a status filter in the URL query
 string. None of this data is transmitted to any server. Users can clear it at any
 time through the browser's data management UI, the devtools console, the in-app

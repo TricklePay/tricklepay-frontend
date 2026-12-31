@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { ADDRESS_LABELS_STORAGE_KEY } from "@/lib/address-labels";
 import { FORM_DRAFT_STORAGE_KEY } from "@/lib/create-form-draft";
+import { LAST_PRESET_STORAGE_KEY } from "@/lib/last-preset";
 import { LAST_TOKEN_STORAGE_KEY } from "@/lib/last-token";
 import { PAGE_SIZE_STORAGE_KEY } from "@/lib/page-size";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
@@ -16,6 +17,7 @@ const KEYS: Record<string, string> = {
   THEME_STORAGE_KEY,
   FORM_DRAFT_STORAGE_KEY,
   LAST_TOKEN_STORAGE_KEY,
+  LAST_PRESET_STORAGE_KEY,
   ADDRESS_LABELS_STORAGE_KEY,
   PAGE_SIZE_STORAGE_KEY,
   // The per-stream withdrawal notification flag is "<prefix><stream id>".

@@ -41,6 +41,7 @@ const RECIPIENT = "GDJ4UNJKLYMFOWELVDQJC2PEVRGIDSU7HCNW6ULYWJIXZOD7HBNOHHVJ";
 const TOKEN = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM";
 
 const DRAFT_STORAGE_KEY = "tricklepay-create-form-draft";
+const PRESET_STORAGE_KEY = "tricklepay-last-preset";
 
 // Node 25 exposes a built-in localStorage that doesn't support setItem /
 // getItem / removeItem without --localstorage-file. Provide an in-memory
@@ -456,6 +457,90 @@ describe("useCreateStreamForm", () => {
     expect(latest.values.cliff).toBe("2026-11-27T10:00");
     expect(latest.values.durationAmount).toBe("1");
     expect(latest.values.durationUnit).toBe("years");
+  });
+
+  describe("remembered schedule preset", () => {
+    async function fillAndReview() {
+      await act(async () => {
+        latest.setField("recipient", RECIPIENT);
+      });
+      await act(async () => {
+        latest.setField("token", TOKEN);
+      });
+      await act(async () => {
+        latest.setField("amount", "50");
+      });
+      await act(async () => {
+        await latest.handleSubmit(fakeSubmitEvent());
+      });
+    }
+
+    it("remembers the preset once the form reaches review", async () => {
+      await renderForm();
+
+      await act(async () => {
+        latest.setField("start", "2026-08-27T10:00");
+      });
+      await act(async () => {
+        latest.applyPreset("one-year-three-month-cliff");
+      });
+      await fillAndReview();
+
+      expect(latest.prepared).not.toBeNull();
+      expect(store[PRESET_STORAGE_KEY]).toBe("one-year-three-month-cliff");
+    });
+
+    it("does not remember a preset whose schedule was edited by hand", async () => {
+      await renderForm();
+
+      await act(async () => {
+        latest.setField("start", "2026-08-27T10:00");
+      });
+      await act(async () => {
+        latest.applyPreset("one-year-three-month-cliff");
+      });
+      await act(async () => {
+        latest.setField("cliff", "2026-09-27T10:00");
+      });
+      await fillAndReview();
+
+      expect(latest.prepared).not.toBeNull();
+      expect(store[PRESET_STORAGE_KEY]).toBeUndefined();
+    });
+
+    it("applies the remembered preset to a new form", async () => {
+      store[PRESET_STORAGE_KEY] = "one-year-three-month-cliff";
+
+      await renderForm();
+
+      expect(latest.values.durationAmount).toBe("1");
+      expect(latest.values.durationUnit).toBe("years");
+      expect(latest.values.start).not.toBe("");
+      expect(latest.values.end.slice(0, 4)).toBe(
+        String(Number(latest.values.start.slice(0, 4)) + 1),
+      );
+      expect(latest.values.cliff).not.toBe("");
+    });
+
+    it("never overrides a stored draft", async () => {
+      store[PRESET_STORAGE_KEY] = "one-year-three-month-cliff";
+      store[DRAFT_STORAGE_KEY] = JSON.stringify({
+        recipient: RECIPIENT,
+        token: TOKEN,
+        amount: "10",
+        start: "2026-08-27T10:00",
+        end: "2026-08-27T12:00",
+        cliff: "",
+        durationAmount: "",
+        durationUnit: "days",
+      });
+
+      await renderForm();
+
+      expect(latest.values.start).toBe("2026-08-27T10:00");
+      expect(latest.values.end).toBe("2026-08-27T12:00");
+      expect(latest.values.cliff).toBe("");
+    });
   });
 
   describe("token decimals handling", () => {
