@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { JSX } from "react";
 
 import { AddressWithLabel } from "@/components/address-label";
+import { CopyButton } from "@/components/copy-button";
 import { SelfStreamBadge } from "@/components/self-stream-badge";
 import { StreamStatusBadge } from "@/components/stream-status-badge";
 import { useTokenDecimals } from "@/hooks/use-token-decimals";
@@ -9,6 +10,7 @@ import { useTokensMetadata } from "@/hooks/use-token-metadata";
 import { formatTokenAmount } from "@/lib/format";
 import { formatRemaining } from "@/lib/schedule";
 import { markNavigatingToStream } from "@/lib/scroll";
+import { streamUrl } from "@/lib/stream-url";
 import type { StreamView } from "@/types/stream";
 import type { StreamSortOption } from "@/lib/stream-sort";
 
@@ -107,17 +109,20 @@ export function StreamTable({
               }`}
             >
               <td className="px-4 py-3">
-                <Link
-                  href={`/streams/${stream.id}`}
-                  onClick={() => {
-                    if (typeof window !== "undefined") {
-                      markNavigatingToStream(window.location.search);
-                    }
-                  }}
-                  className="inline-flex items-center min-h-[44px] min-w-[44px] font-mono text-neutral-300 hover:text-neutral-100 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 rounded"
-                >
-                  #{stream.id}
-                </Link>
+                <span className="inline-flex items-center gap-1">
+                  <Link
+                    href={`/streams/${stream.id}`}
+                    onClick={() => {
+                      if (typeof window !== "undefined") {
+                        markNavigatingToStream(window.location.search);
+                      }
+                    }}
+                    className="inline-flex items-center min-h-[44px] min-w-[44px] font-mono text-neutral-300 hover:text-neutral-100 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 rounded"
+                  >
+                    #{stream.id}
+                  </Link>
+                  <CopyButton value={streamUrl(stream.id)} label={`link to stream #${stream.id}`} />
+                </span>
               </td>
               <td className="px-4 py-3">
                 <span className="inline-flex items-center gap-2">
