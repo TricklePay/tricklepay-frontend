@@ -26,6 +26,7 @@ assignees: ''
 <!-- If applicable, add screenshots, browser console logs, or network payloads to help explain the problem. -->
 
 ## Environment & Device Details
+- **App version**: [shown at the bottom of every page, e.g. v0.1.0 (19c1594)]
 - **OS**: [e.g. macOS 14.5, Ubuntu 24.04, Windows 11]
 - **Browser**: [e.g. Chrome 127, Brave 1.68, Firefox 128]
 - **Wallet Extension**: [e.g. Freighter v5.12.0, Albedo]

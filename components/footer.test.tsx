@@ -16,6 +16,13 @@ const { TESTNET_CONTRACT, MAINNET_CONTRACT, mockConfig } = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/config", () => ({ config: mockConfig }));
+vi.mock("@/lib/app-version", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/app-version")>();
+  return {
+    ...actual,
+    readAppVersion: () => ({ version: "0.1.0", commit: "19c1594" }),
+  };
+});
 
 import { Footer } from "./footer";
 
@@ -46,5 +53,10 @@ describe("Footer", () => {
     const html = render();
     expect(html).toContain("stellar.expert/explorer/public/contract");
     expect(html).toContain(MAINNET_CONTRACT);
+  });
+
+  it("shows the app version and short commit", () => {
+    const html = render();
+    expect(html).toContain("v0.1.0 (19c1594)");
   });
 });
